@@ -206,10 +206,10 @@ const BASE_STYLES = `
 
   /* Interactive Mode Styles */
   .node-group.interactive {
-    cursor: grab;
+    cursor: move;
   }
   .node-group.interactive:active {
-    cursor: grabbing;
+    cursor: move;
   }
   .node-group.interactive.selected .chen-entity,
   .node-group.interactive.selected .chen-weak-entity-outer,

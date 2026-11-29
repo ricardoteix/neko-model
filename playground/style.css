@@ -344,6 +344,7 @@ body, html {
   display: flex;
   justify-content: center;
   align-items: center;
+  cursor: default;
 }
 
 .grid-background {
@@ -637,12 +638,14 @@ body, html {
 }
 
 /* Canvas Pan Cursors */
-.canvas-container.tool-pan {
+.canvas-container.tool-pan,
+.canvas-container.tool-pan .node-group.interactive {
   cursor: grab !important;
 }
 
 .canvas-container.tool-pan:active,
-.canvas-container.is-panning {
+.canvas-container.is-panning,
+.canvas-container.is-panning .node-group.interactive {
   cursor: grabbing !important;
 }
 

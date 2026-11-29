@@ -453,8 +453,11 @@ document.addEventListener("DOMContentLoaded", () => {
       if (activeTool === "pan") {
         preview.style.cursor = "grab";
         preview.parentElement?.classList.add("tool-pan");
-      } else {
+      } else if (activeTool === "select") {
         preview.style.cursor = "default";
+        preview.parentElement?.classList.remove("tool-pan");
+      } else {
+        preview.style.cursor = "crosshair";
         preview.parentElement?.classList.remove("tool-pan");
       }
 
@@ -816,6 +819,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const selectBtn = document.querySelector('[data-tool="select"]') as HTMLButtonElement;
         if (selectBtn) selectBtn.classList.add("active");
         activeTool = "select";
+        preview.style.cursor = "default";
+        preview.parentElement?.classList.remove("tool-pan");
 
         serializeAndSync();
       } else if (activeTool === "pan" || isSpacePressed || e.button === 1) {
@@ -2230,6 +2235,10 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   applyI18n();
+
+  // Set initial cursor state
+  preview.style.cursor = "default";
+  preview.parentElement?.classList.remove("tool-pan", "is-panning");
 
   // Initial compile run
   compileDiagram();
