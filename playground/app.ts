@@ -1,6 +1,6 @@
 import { render, parseDSL, stringifyAST, layoutDiagram } from "../src/index";
 import { StyleOverride, Attribute } from "../src/types";
-import { initLanguage, getLanguage, setLanguage, getTranslation, DEFAULT_DIAGRAM_PT, DEFAULT_DIAGRAM_EN } from "./i18n";
+import { initLanguage, getLanguage, setLanguage, getTranslation, DEFAULT_DIAGRAM_PT, DEFAULT_DIAGRAM_EN, MINIMAL_HEADER_PT, MINIMAL_HEADER_EN } from "./i18n";
 import { HELP_ITEMS, HelpCategory, HelpItem } from "./help-examples";
 import { EditorView, basicSetup } from "codemirror";
 import { Compartment } from "@codemirror/state";
@@ -58,6 +58,26 @@ document.addEventListener("DOMContentLoaded", () => {
   const modalBtnClose = document.getElementById("modal-btn-close") as HTMLButtonElement;
   const modalBtnCancel = document.getElementById("modal-btn-cancel") as HTMLButtonElement;
   const modalBtnConfirm = document.getElementById("modal-btn-confirm") as HTMLButtonElement;
+
+  const welcomeModal = document.getElementById("welcome-modal") as HTMLDivElement;
+  const welcomeModalTitle = document.getElementById("welcome-modal-title") as HTMLElement;
+  const welcomeModalSubtitle = document.getElementById("welcome-modal-subtitle") as HTMLElement;
+  const welcomeBtnClose = document.getElementById("welcome-btn-close") as HTMLButtonElement;
+  const welcomeCardBlank = document.getElementById("welcome-card-blank") as HTMLButtonElement;
+  const welcomeCardEntity = document.getElementById("welcome-card-entity") as HTMLButtonElement;
+  const welcomeCardRel = document.getElementById("welcome-card-rel") as HTMLButtonElement;
+  const welcomeCardMore = document.getElementById("welcome-card-more") as HTMLButtonElement;
+  const welcomeCardBlankTitle = document.getElementById("welcome-card-blank-title") as HTMLElement;
+  const welcomeCardBlankDesc = document.getElementById("welcome-card-blank-desc") as HTMLElement;
+  const welcomeCardEntityTitle = document.getElementById("welcome-card-entity-title") as HTMLElement;
+  const welcomeCardEntityDesc = document.getElementById("welcome-card-entity-desc") as HTMLElement;
+  const welcomeCardRelTitle = document.getElementById("welcome-card-rel-title") as HTMLElement;
+  const welcomeCardRelDesc = document.getElementById("welcome-card-rel-desc") as HTMLElement;
+  const welcomeCardMoreTitle = document.getElementById("welcome-card-more-title") as HTMLElement;
+  const welcomeCardMoreDesc = document.getElementById("welcome-card-more-desc") as HTMLElement;
+  const welcomeChkDontShow = document.getElementById("welcome-chk-dont-show") as HTMLInputElement;
+  const welcomeLblDontShow = document.getElementById("welcome-lbl-dont-show") as HTMLElement;
+  const welcomeBtnStart = document.getElementById("welcome-btn-start") as HTMLButtonElement;
 
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
   const themeCompartment = new Compartment();
@@ -539,6 +559,10 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       isDragging = false;
       if (e.key === "Escape") {
+        if (welcomeModal && !welcomeModal.classList.contains("hidden")) {
+          closeWelcomeModal();
+          return;
+        }
         if (confirmReplaceModal && !confirmReplaceModal.classList.contains("hidden")) {
           closeConfirmReplaceModal();
           return;
@@ -1342,6 +1366,24 @@ document.addEventListener("DOMContentLoaded", () => {
     if (modalBtnConfirm) modalBtnConfirm.textContent = (t as any).help?.modalBtnConfirm || "Substituir";
     if (modalBtnCancel) modalBtnCancel.textContent = (t as any).help?.modalBtnCancel || "Cancelar";
     if (modalBtnClose) modalBtnClose.title = (t as any).help?.closeTitle || "Fechar (Esc)";
+
+    // Welcome Onboarding Modal
+    const wT = (t as any).welcome;
+    if (wT) {
+      if (welcomeModalTitle) welcomeModalTitle.textContent = wT.title;
+      if (welcomeModalSubtitle) welcomeModalSubtitle.textContent = wT.subtitle;
+      if (welcomeBtnClose) welcomeBtnClose.title = wT.closeTitle;
+      if (welcomeCardBlankTitle) welcomeCardBlankTitle.textContent = wT.cardBlankTitle;
+      if (welcomeCardBlankDesc) welcomeCardBlankDesc.textContent = wT.cardBlankDesc;
+      if (welcomeCardEntityTitle) welcomeCardEntityTitle.textContent = wT.cardEntityTitle;
+      if (welcomeCardEntityDesc) welcomeCardEntityDesc.textContent = wT.cardEntityDesc;
+      if (welcomeCardRelTitle) welcomeCardRelTitle.textContent = wT.cardRelTitle;
+      if (welcomeCardRelDesc) welcomeCardRelDesc.textContent = wT.cardRelDesc;
+      if (welcomeCardMoreTitle) welcomeCardMoreTitle.textContent = wT.cardMoreTitle;
+      if (welcomeCardMoreDesc) welcomeCardMoreDesc.textContent = wT.cardMoreDesc;
+      if (welcomeLblDontShow) welcomeLblDontShow.textContent = wT.dontShowAgain;
+      if (welcomeBtnStart) welcomeBtnStart.textContent = wT.startBtn;
+    }
 
     // Toolbox
     const toolboxTitle = document.getElementById("toolbox-title");
@@ -2530,6 +2572,78 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // Welcome Onboarding Modal
+  const STORAGE_KEY_SKIP_WELCOME = "neko_model_skip_welcome";
+
+  function closeWelcomeModal() {
+    if (!welcomeModal) return;
+    if (welcomeChkDontShow?.checked) {
+      localStorage.setItem(STORAGE_KEY_SKIP_WELCOME, "true");
+    }
+    welcomeModal.classList.add("hidden");
+  }
+
+  function applyStarterTemplate(code: string) {
+    recordState();
+    editor.value = code;
+    compileDiagram();
+    closeWelcomeModal();
+  }
+
+  if (welcomeCardBlank) {
+    welcomeCardBlank.addEventListener("click", () => {
+      const lang = getLanguage();
+      applyStarterTemplate(lang === "pt-br" ? MINIMAL_HEADER_PT : MINIMAL_HEADER_EN);
+    });
+  }
+
+  if (welcomeCardEntity) {
+    welcomeCardEntity.addEventListener("click", () => {
+      const lang = getLanguage();
+      const item = HELP_ITEMS.find((i) => i.id === "strong-entity");
+      if (item) {
+        applyStarterTemplate(item.code[lang] || item.code["pt-br"]);
+      }
+    });
+  }
+
+  if (welcomeCardRel) {
+    welcomeCardRel.addEventListener("click", () => {
+      const lang = getLanguage();
+      const item = HELP_ITEMS.find((i) => i.id === "rel-one-to-many");
+      if (item) {
+        applyStarterTemplate(item.code[lang] || item.code["pt-br"]);
+      }
+    });
+  }
+
+  if (welcomeCardMore) {
+    welcomeCardMore.addEventListener("click", () => {
+      closeWelcomeModal();
+      toggleHelpDrawer(true);
+    });
+  }
+
+  if (welcomeBtnClose) {
+    welcomeBtnClose.addEventListener("click", () => {
+      closeWelcomeModal();
+    });
+  }
+
+  if (welcomeBtnStart) {
+    welcomeBtnStart.addEventListener("click", () => {
+      closeWelcomeModal();
+    });
+  }
+
+  if (welcomeModal) {
+    welcomeModal.addEventListener("click", (e) => {
+      if (e.target === welcomeModal) {
+        closeWelcomeModal();
+      }
+    });
+  }
+
   // Language Initialization
   const currentLang = initLanguage();
   if (langSelect) {
@@ -2542,11 +2656,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
       // If the editor still has the initial starter diagram of the other language, switch it
       const currentCode = editor.value.trim();
-      if (oldLang === "pt-br" && (currentCode === DEFAULT_DIAGRAM_PT.trim() || !currentCode)) {
-        editor.value = DEFAULT_DIAGRAM_EN;
+      const isPtInitial = currentCode === MINIMAL_HEADER_PT.trim() || currentCode === DEFAULT_DIAGRAM_PT.trim() || !currentCode;
+      const isEnInitial = currentCode === MINIMAL_HEADER_EN.trim() || currentCode === DEFAULT_DIAGRAM_EN.trim() || !currentCode;
+      if (oldLang === "pt-br" && isPtInitial) {
+        editor.value = MINIMAL_HEADER_EN;
         compileDiagram();
-      } else if (oldLang === "en" && (currentCode === DEFAULT_DIAGRAM_EN.trim() || !currentCode)) {
-        editor.value = DEFAULT_DIAGRAM_PT;
+      } else if (oldLang === "en" && isEnInitial) {
+        editor.value = MINIMAL_HEADER_PT;
         compileDiagram();
       }
     });
@@ -2554,10 +2670,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Load starter diagram if editor is empty
   if (!editor.value.trim()) {
-    editor.value = currentLang === "pt-br" ? DEFAULT_DIAGRAM_PT : DEFAULT_DIAGRAM_EN;
+    editor.value = currentLang === "pt-br" ? MINIMAL_HEADER_PT : MINIMAL_HEADER_EN;
   }
 
   applyI18n();
+
+  // Show welcome modal if not skipped
+  const skipWelcome = localStorage.getItem(STORAGE_KEY_SKIP_WELCOME) === "true";
+  if (!skipWelcome && welcomeModal) {
+    welcomeModal.classList.remove("hidden");
+  }
 
   // Set initial cursor state
   preview.style.cursor = "default";

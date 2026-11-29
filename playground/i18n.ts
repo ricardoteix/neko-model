@@ -124,6 +124,21 @@ export const translations = {
       chenNotation: "Notação Chen:",
       examplesFound: "exemplos",
       noResults: "Nenhum exemplo encontrado para essa busca.",
+    },
+    welcome: {
+      title: "Bem-vindo ao Neko Model!",
+      subtitle: "Como você deseja iniciar sua modelagem conceitual?",
+      cardBlankTitle: "Em Branco",
+      cardBlankDesc: "Comece do zero com o canvas limpo e pronto para desenhar",
+      cardEntityTitle: "Entidade Básica",
+      cardEntityDesc: "1 entidade simples com chave primária e atributos básicos",
+      cardRelTitle: "Relacionamento (1:N)",
+      cardRelDesc: "2 entidades conectadas por uma relação 1:N com cardinalidade",
+      cardMoreTitle: "Mais Exemplos & Conceitos",
+      cardMoreDesc: "Explore o catálogo completo de notação Chen e minimundos",
+      dontShowAgain: "Não mostrar esta tela ao iniciar",
+      startBtn: "Começar",
+      closeTitle: "Fechar (Esc)",
     }
   },
   "en": {
@@ -249,9 +264,34 @@ export const translations = {
       chenNotation: "Chen Notation:",
       examplesFound: "examples",
       noResults: "No examples found matching your search.",
+    },
+    welcome: {
+      title: "Welcome to Neko Model!",
+      subtitle: "How would you like to start your conceptual modeling?",
+      cardBlankTitle: "Blank Canvas",
+      cardBlankDesc: "Start from scratch with a clean canvas ready for modeling",
+      cardEntityTitle: "Basic Entity",
+      cardEntityDesc: "1 simple entity with primary key and basic attributes",
+      cardRelTitle: "Relationship (1:N)",
+      cardRelDesc: "2 entities connected by a 1:N relationship with cardinality",
+      cardMoreTitle: "More Examples & Concepts",
+      cardMoreDesc: "Browse the complete catalog of Chen notation and miniworlds",
+      dontShowAgain: "Don't show this screen on startup",
+      startBtn: "Get Started",
+      closeTitle: "Close (Esc)",
     }
   }
 };
+
+export const MINIMAL_HEADER_PT = `chenER
+tema default
+layout_atributos manual
+`;
+
+export const MINIMAL_HEADER_EN = `chenER
+theme default
+attribute_layout manual
+`;
 
 export const DEFAULT_DIAGRAM_PT = `chenER
 tema default

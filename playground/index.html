@@ -236,6 +236,57 @@
         </div>
       </div>
     </div>
+
+    <!-- Welcome Onboarding Modal -->
+    <div id="welcome-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="welcome-modal-title">
+      <div class="modal-card welcome-modal-card">
+        <div class="modal-header">
+          <div class="modal-icon-wrapper">😺</div>
+          <div style="flex: 1;">
+            <h3 id="welcome-modal-title">Bem-vindo ao Neko Model!</h3>
+            <p id="welcome-modal-subtitle" class="welcome-modal-subtitle">Como você deseja iniciar sua modelagem conceitual?</p>
+          </div>
+          <button id="welcome-btn-close" class="btn-icon" title="Fechar (Esc)">✕</button>
+        </div>
+        <div class="welcome-cards-grid">
+          <button class="welcome-card" id="welcome-card-blank">
+            <div class="welcome-card-icon">📄</div>
+            <div class="welcome-card-info">
+              <h4 id="welcome-card-blank-title">Em Branco</h4>
+              <p id="welcome-card-blank-desc">Comece do zero com o canvas limpo e pronto para desenhar</p>
+            </div>
+          </button>
+          <button class="welcome-card" id="welcome-card-entity">
+            <div class="welcome-card-icon">🎯</div>
+            <div class="welcome-card-info">
+              <h4 id="welcome-card-entity-title">Entidade Básica</h4>
+              <p id="welcome-card-entity-desc">1 entidade simples com chave primária e atributos básicos</p>
+            </div>
+          </button>
+          <button class="welcome-card" id="welcome-card-rel">
+            <div class="welcome-card-icon">🔗</div>
+            <div class="welcome-card-info">
+              <h4 id="welcome-card-rel-title">Relacionamento (1:N)</h4>
+              <p id="welcome-card-rel-desc">2 entidades conectadas por uma relação 1:N com cardinalidade</p>
+            </div>
+          </button>
+          <button class="welcome-card welcome-card-more" id="welcome-card-more">
+            <div class="welcome-card-icon">📚</div>
+            <div class="welcome-card-info">
+              <h4 id="welcome-card-more-title">Mais Exemplos & Conceitos</h4>
+              <p id="welcome-card-more-desc">Explore o catálogo completo de notação Chen e minimundos</p>
+            </div>
+          </button>
+        </div>
+        <div class="modal-footer welcome-modal-footer">
+          <label class="modal-checkbox-label">
+            <input type="checkbox" id="welcome-chk-dont-show" />
+            <span id="welcome-lbl-dont-show">Não mostrar esta tela ao iniciar</span>
+          </label>
+          <button id="welcome-btn-start" class="btn btn-primary">Começar</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="./app.ts"></script>
