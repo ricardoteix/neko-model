@@ -44,6 +44,10 @@ export const translations = {
       title: "Código DSL",
       fileName: "diagrama.nkm",
       toggle: "Código",
+      showCode: "Código",
+      hideCode: "Ocultar Código",
+      showCodeTitle: "Exibir Código",
+      hideCodeTitle: "Ocultar Código",
     },
     visualizer: {
       title: "Visualização",
@@ -164,7 +168,11 @@ export const translations = {
     editor: {
       title: "DSL Source",
       fileName: "diagram.nkm",
-      toggle: "Toggle Code",
+      toggle: "Code",
+      showCode: "Code",
+      hideCode: "Hide Code",
+      showCodeTitle: "Show Code",
+      hideCodeTitle: "Hide Code",
     },
     visualizer: {
       title: "Live Preview",

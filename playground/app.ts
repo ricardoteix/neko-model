@@ -455,11 +455,23 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  function updateToggleEditorButton() {
+    if (!btnToggleEditor || !editorPanel) return;
+    const t = getTranslation();
+    const isCollapsed = editorPanel.classList.contains("collapsed");
+    const edT = t.editor as any;
+    btnToggleEditor.textContent = isCollapsed 
+      ? (edT.showCode || edT.toggle || "Código") 
+      : (edT.hideCode || "Ocultar Código");
+    btnToggleEditor.title = isCollapsed
+      ? (edT.showCodeTitle || "Exibir Código")
+      : (edT.hideCodeTitle || "Ocultar Código");
+  }
+
   // Toggle Code Editor Panel
   btnToggleEditor.addEventListener("click", () => {
     editorPanel.classList.toggle("collapsed");
-    const isCollapsed = editorPanel.classList.contains("collapsed");
-    btnToggleEditor.textContent = isCollapsed ? "Show Code" : "Toggle Code";
+    updateToggleEditorButton();
   });
 
   // Toolbox actions
@@ -1389,7 +1401,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const lblSnap = document.getElementById("lbl-snap");
     if (lblSnap) lblSnap.textContent = t.visualizer.snap;
-    if (btnToggleEditor) btnToggleEditor.textContent = t.editor.toggle;
+    updateToggleEditorButton();
 
     // Inspector
     const inspectorTitle = document.getElementById("inspector-title");
