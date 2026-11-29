@@ -50,6 +50,15 @@ document.addEventListener("DOMContentLoaded", () => {
   let activeHelpCategory: HelpCategory = "all";
   let helpSearchQuery = "";
 
+  const confirmReplaceModal = document.getElementById("confirm-replace-modal") as HTMLDivElement;
+  const modalReplaceTitle = document.getElementById("modal-replace-title") as HTMLElement;
+  const modalReplaceMessage = document.getElementById("modal-replace-message") as HTMLElement;
+  const modalChkDontAsk = document.getElementById("modal-chk-dont-ask") as HTMLInputElement;
+  const modalLblDontAsk = document.getElementById("modal-lbl-dont-ask") as HTMLElement;
+  const modalBtnClose = document.getElementById("modal-btn-close") as HTMLButtonElement;
+  const modalBtnCancel = document.getElementById("modal-btn-cancel") as HTMLButtonElement;
+  const modalBtnConfirm = document.getElementById("modal-btn-confirm") as HTMLButtonElement;
+
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
   const themeCompartment = new Compartment();
   const isDarkInit = document.body.classList.contains("dark") || themeSelect?.value === "dark";
@@ -518,6 +527,10 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       isDragging = false;
       if (e.key === "Escape") {
+        if (confirmReplaceModal && !confirmReplaceModal.classList.contains("hidden")) {
+          closeConfirmReplaceModal();
+          return;
+        }
         if (helpDrawer && helpDrawer.classList.contains("open")) {
           toggleHelpDrawer(false);
         }
@@ -1309,6 +1322,14 @@ document.addEventListener("DOMContentLoaded", () => {
     if (catChipSpec) catChipSpec.textContent = (t as any).help?.catSpecialization || "Especialização";
     const catChipMini = document.getElementById("cat-chip-miniworlds");
     if (catChipMini) catChipMini.textContent = (t as any).help?.catMiniworlds || "Minimundos";
+
+    // Confirm Replace Modal
+    if (modalReplaceTitle) modalReplaceTitle.textContent = (t as any).help?.modalConfirmTitle || "Substituir Diagrama Atual?";
+    if (modalReplaceMessage) modalReplaceMessage.textContent = (t as any).help?.modalConfirmMessage || "Você já possui código no editor. Ao carregar este exemplo, o conteúdo atual será substituído pelo novo modelo (você poderá usar Ctrl+Z para desfazer).";
+    if (modalLblDontAsk) modalLblDontAsk.textContent = (t as any).help?.modalDontAskAgain || "Não perguntar novamente nesta sessão";
+    if (modalBtnConfirm) modalBtnConfirm.textContent = (t as any).help?.modalBtnConfirm || "Substituir";
+    if (modalBtnCancel) modalBtnCancel.textContent = (t as any).help?.modalBtnCancel || "Cancelar";
+    if (modalBtnClose) modalBtnClose.title = (t as any).help?.closeTitle || "Fechar (Esc)";
 
     // Toolbox
     const toolboxTitle = document.getElementById("toolbox-title");
@@ -2270,25 +2291,48 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  function loadExampleIntoEditor(item: HelpItem) {
+  const SESSION_KEY_SKIP_CONFIRM = "neko_model_skip_replace_confirm";
+  let pendingModalConfirmCallback: (() => void) | null = null;
+
+  function openConfirmReplaceModal(onConfirm: () => void) {
+    if (!confirmReplaceModal) {
+      onConfirm();
+      return;
+    }
+    pendingModalConfirmCallback = onConfirm;
+    if (modalChkDontAsk) modalChkDontAsk.checked = false;
+    confirmReplaceModal.classList.remove("hidden");
+  }
+
+  function closeConfirmReplaceModal() {
+    if (!confirmReplaceModal) return;
+    confirmReplaceModal.classList.add("hidden");
+    pendingModalConfirmCallback = null;
+  }
+
+  function applyExampleCode(item: HelpItem) {
     const lang = getLanguage();
-    const t = getTranslation() as any;
+    recordState();
+    editor.value = item.code[lang] || item.code["pt-br"];
+    compileDiagram();
+  }
+
+  function loadExampleIntoEditor(item: HelpItem) {
     const currentCode = editor.value.trim();
     const ptDefault = DEFAULT_DIAGRAM_PT.trim();
     const enDefault = DEFAULT_DIAGRAM_EN.trim();
 
     const isUnmodified = !currentCode || currentCode === ptDefault || currentCode === enDefault;
+    const skipConfirm = sessionStorage.getItem(SESSION_KEY_SKIP_CONFIRM) === "true";
 
-    if (!isUnmodified) {
-      const confirmMsg = t.help?.confirmReplace || "Substituir o código atual no editor pelo exemplo selecionado?";
-      if (!window.confirm(confirmMsg)) {
-        return;
-      }
+    if (isUnmodified || skipConfirm) {
+      applyExampleCode(item);
+      return;
     }
 
-    recordState();
-    editor.value = item.code[lang] || item.code["pt-br"];
-    compileDiagram();
+    openConfirmReplaceModal(() => {
+      applyExampleCode(item);
+    });
   }
 
   function renderHelpItems() {
@@ -2442,6 +2486,38 @@ document.addEventListener("DOMContentLoaded", () => {
         activeHelpCategory = (chip.getAttribute("data-cat") as HelpCategory) || "all";
         renderHelpItems();
       });
+    });
+  }
+
+  // Modal Event Listeners
+  if (modalBtnConfirm) {
+    modalBtnConfirm.addEventListener("click", () => {
+      if (modalChkDontAsk?.checked) {
+        sessionStorage.setItem(SESSION_KEY_SKIP_CONFIRM, "true");
+      }
+      const cb = pendingModalConfirmCallback;
+      closeConfirmReplaceModal();
+      if (cb) cb();
+    });
+  }
+
+  if (modalBtnCancel) {
+    modalBtnCancel.addEventListener("click", () => {
+      closeConfirmReplaceModal();
+    });
+  }
+
+  if (modalBtnClose) {
+    modalBtnClose.addEventListener("click", () => {
+      closeConfirmReplaceModal();
+    });
+  }
+
+  if (confirmReplaceModal) {
+    confirmReplaceModal.addEventListener("click", (e) => {
+      if (e.target === confirmReplaceModal) {
+        closeConfirmReplaceModal();
+      }
     });
   }
 

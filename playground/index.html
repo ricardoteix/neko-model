@@ -214,6 +214,28 @@
         </div>
       </div>
     </footer>
+
+    <!-- Confirm Replace Modal -->
+    <div id="confirm-replace-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-replace-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div class="modal-icon-wrapper">⚠️</div>
+          <h3 id="modal-replace-title">Substituir Diagrama Atual?</h3>
+          <button id="modal-btn-close" class="btn-icon" title="Fechar (Esc)">✕</button>
+        </div>
+        <div class="modal-body">
+          <p id="modal-replace-message">Você já possui código no editor. Ao carregar este exemplo, o conteúdo atual será substituído pelo novo modelo (você poderá usar Ctrl+Z para desfazer).</p>
+          <label class="modal-checkbox-label">
+            <input type="checkbox" id="modal-chk-dont-ask" />
+            <span id="modal-lbl-dont-ask">Não perguntar novamente nesta sessão</span>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button id="modal-btn-cancel" class="btn">Cancelar</button>
+          <button id="modal-btn-confirm" class="btn btn-primary">Substituir</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="./app.ts"></script>
