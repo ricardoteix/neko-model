@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <script type="module" crossorigin src="./assets/index-C9fclBiP.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CLZi7VdQ.css">
+  <script type="module" crossorigin src="./assets/index-CXv9CjTN.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DU9ZuI62.css">
 </head>
 <body>
   <div class="app-container">
@@ -45,6 +45,9 @@
             <option value="classic" id="opt-spacing-classic">Clássico (Legado)</option>
           </select>
         </div>
+        <button id="btn-new" class="btn" title="Novo Diagrama (Em branco)">
+          <span style="margin-right: 4px;">📄</span><span id="lbl-btn-new">Novo</span>
+        </button>
         <button id="btn-copy" class="btn" title="Copiar Código">
           Copiar Código
         </button>
@@ -69,8 +72,43 @@
             </button>
           </div>
         </div>
+        <button id="btn-help" class="btn" title="Guia de Conceitos e Exemplos (Chen ER)">
+          <span style="margin-right: 4px;">📚</span><span id="lbl-btn-help">Guia & Exemplos</span>
+        </button>
       </div>
     </header>
+
+    <!-- Non-Blocking Help & Examples Drawer -->
+    <aside id="help-drawer" class="help-drawer" aria-label="Help and Examples">
+      <div class="help-drawer-header">
+        <div class="help-drawer-title-group">
+          <div class="help-drawer-icon">📚</div>
+          <div>
+            <h2 id="lbl-help-title">Guia & Exemplos</h2>
+            <p id="lbl-help-subtitle" class="help-drawer-subtitle">Aprenda a notação Chen e carregue modelos prontos</p>
+          </div>
+        </div>
+        <button id="btn-close-help" class="btn-icon" title="Fechar (Esc)">✕</button>
+      </div>
+
+      <div class="help-drawer-search-bar">
+        <input type="text" id="help-search-input" placeholder="Filtrar por conceito, atributo, relação..." autocomplete="off" />
+        <button id="btn-clear-search" class="btn-clear-search hidden" title="Limpar">✕</button>
+      </div>
+
+      <div class="help-categories" id="help-categories-bar">
+        <button class="help-cat-chip active" data-cat="all" id="cat-chip-all">Todos</button>
+        <button class="help-cat-chip" data-cat="entities" id="cat-chip-entities">Entidades & Atributos</button>
+        <button class="help-cat-chip" data-cat="relationships" id="cat-chip-relationships">Relacionamentos</button>
+        <button class="help-cat-chip" data-cat="participation" id="cat-chip-participation">Participação</button>
+        <button class="help-cat-chip" data-cat="specialization" id="cat-chip-specialization">Especialização</button>
+        <button class="help-cat-chip" data-cat="miniworlds" id="cat-chip-miniworlds">Minimundos</button>
+      </div>
+
+      <div class="help-drawer-body" id="help-drawer-body">
+        <!-- Rendered dynamically -->
+      </div>
+    </aside>
 
     <!-- Main Workspace -->
     <main class="workspace">
@@ -109,7 +147,7 @@
       </section>
 
       <!-- Left Panel: Code Editor -->
-      <section class="panel editor-panel" id="editor-panel">
+      <section class="panel editor-panel collapsed" id="editor-panel">
         <div class="panel-header">
           <h2 id="editor-title">Código DSL</h2>
           <span class="file-name" id="editor-file-name">diagrama.nkm</span>
@@ -152,7 +190,7 @@
             <button id="btn-toggle-editor" class="btn btn-sm" style="background: rgba(6,182,212,0.1); border-color: rgba(6,182,212,0.3); color: var(--primary);">Código</button>
           </div>
         </div>
-        <div class="canvas-container" style="cursor: grab;">
+        <div class="canvas-container">
           <div class="grid-background"></div>
           <div id="canvas-preview" class="canvas-preview" style="width: 100%; height: 100%; display: block; overflow: hidden; position: relative; padding: 0;"></div>
         </div>
@@ -180,6 +218,79 @@
         </div>
       </div>
     </footer>
+
+    <!-- Confirm Replace Modal -->
+    <div id="confirm-replace-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-replace-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div class="modal-icon-wrapper">⚠️</div>
+          <h3 id="modal-replace-title">Substituir Diagrama Atual?</h3>
+          <button id="modal-btn-close" class="btn-icon" title="Fechar (Esc)">✕</button>
+        </div>
+        <div class="modal-body">
+          <p id="modal-replace-message">Você já possui código no editor. Ao carregar este exemplo, o conteúdo atual será substituído pelo novo modelo (você poderá usar Ctrl+Z para desfazer).</p>
+          <label class="modal-checkbox-label">
+            <input type="checkbox" id="modal-chk-dont-ask" />
+            <span id="modal-lbl-dont-ask">Não perguntar novamente nesta sessão</span>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button id="modal-btn-cancel" class="btn">Cancelar</button>
+          <button id="modal-btn-confirm" class="btn btn-primary">Substituir</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Welcome Onboarding Modal -->
+    <div id="welcome-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="welcome-modal-title">
+      <div class="modal-card welcome-modal-card">
+        <div class="modal-header">
+          <div class="modal-icon-wrapper">😺</div>
+          <div style="flex: 1;">
+            <h3 id="welcome-modal-title">Bem-vindo ao Neko Model!</h3>
+            <p id="welcome-modal-subtitle" class="welcome-modal-subtitle">Como você deseja iniciar sua modelagem conceitual?</p>
+          </div>
+          <button id="welcome-btn-close" class="btn-icon" title="Fechar (Esc)">✕</button>
+        </div>
+        <div class="welcome-cards-grid">
+          <button class="welcome-card" id="welcome-card-blank">
+            <div class="welcome-card-icon">📄</div>
+            <div class="welcome-card-info">
+              <h4 id="welcome-card-blank-title">Em Branco</h4>
+              <p id="welcome-card-blank-desc">Comece do zero com o canvas limpo e pronto para desenhar</p>
+            </div>
+          </button>
+          <button class="welcome-card" id="welcome-card-entity">
+            <div class="welcome-card-icon">🎯</div>
+            <div class="welcome-card-info">
+              <h4 id="welcome-card-entity-title">Entidade Básica</h4>
+              <p id="welcome-card-entity-desc">1 entidade simples com chave primária e atributos básicos</p>
+            </div>
+          </button>
+          <button class="welcome-card" id="welcome-card-rel">
+            <div class="welcome-card-icon">🔗</div>
+            <div class="welcome-card-info">
+              <h4 id="welcome-card-rel-title">Relacionamento (1:N)</h4>
+              <p id="welcome-card-rel-desc">2 entidades conectadas por uma relação 1:N com cardinalidade</p>
+            </div>
+          </button>
+          <button class="welcome-card welcome-card-more" id="welcome-card-more">
+            <div class="welcome-card-icon">📚</div>
+            <div class="welcome-card-info">
+              <h4 id="welcome-card-more-title">Mais Exemplos & Conceitos</h4>
+              <p id="welcome-card-more-desc">Explore o catálogo completo de notação Chen e minimundos</p>
+            </div>
+          </button>
+        </div>
+        <div class="modal-footer welcome-modal-footer">
+          <label class="modal-checkbox-label">
+            <input type="checkbox" id="welcome-chk-dont-show" />
+            <span id="welcome-lbl-dont-show">Não mostrar esta tela ao iniciar</span>
+          </label>
+          <button id="welcome-btn-start" class="btn btn-primary">Começar</button>
+        </div>
+      </div>
+    </div>
   </div>
 
 </body>
