@@ -1,0 +1,60 @@
+chenER
+tema default
+layout_atributos dynamic
+
+%% 1. Entidades
+entidade Loja {
+  id_loja chave
+  nome
+}
+
+entidade Departamento {
+  sigla_depto chave
+  nome_depto
+}
+
+entidade Colaborador {
+  cpf chave
+  nome
+  formacoes multivalorado
+}
+
+entidade Produto {
+  codigo_produto chave
+  nome_produto
+  preco
+}
+
+entidade Categoria {
+  codigo_categoria chave
+  nome_categoria
+}
+
+%% 2. Relacionamentos
+relacionamento Possui
+
+relacionamento TrabalhaEm {
+  funcao
+}
+
+relacionamento Vende
+
+relacionamento Pertence
+
+%% 3. Conexoes e Cardinalidades
+
+%% O NExT Marketplace e uma loja com varios departamentos
+Loja -- Possui : 1
+Possui == Departamento : N
+
+%% Cada pessoa (colaborador) tem uma ou mais formacoes e exerce uma funcao em um departamento
+Colaborador == TrabalhaEm : N
+TrabalhaEm -- Departamento : 1
+
+%% A loja vende produtos
+Loja -- Vende : 1
+Vende == Produto : N
+
+%% Cada produto pertence a uma categoria
+Produto == Pertence : N
+Pertence -- Categoria : 1

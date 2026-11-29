@@ -82,8 +82,8 @@ export class Lexer {
         continue;
       }
 
-      // Skip line comments
-      if (char === "%" && this.peek(1) === "%") {
+      // Skip line comments (%% or //)
+      if ((char === "%" && this.peek(1) === "%") || (char === "/" && this.peek(1) === "/")) {
         this.advance(2);
         while (this.pos < this.input.length && this.peek() !== "\n" && this.peek() !== "\r") {
           this.advance();

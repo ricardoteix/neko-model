@@ -313,4 +313,18 @@ describe("Chen ER DSL Parser Tests", () => {
     const ast = parseDSL(dsl);
     expect(ast.config.attribute_layout).toBe("manual");
   });
+
+  test("Should support both // and %% line comments", () => {
+    const dsl = `
+      chenER
+      // Comentario no estilo C++/JS
+      %% Comentario no estilo LaTeX/Mermaid
+      entidade Cliente // Comentario inline
+      // Outro comentario
+    `;
+
+    const ast = parseDSL(dsl);
+    expect(ast.entities).toHaveLength(1);
+    expect(ast.entities[0].id).toBe("Cliente");
+  });
 });
