@@ -200,7 +200,7 @@ layout_atributos manual
 entidade Cliente {
   id chave
   nome
-  telefones multivalorado [offset: 0, 15]
+  telefones multivalorado
   endereco composto(rua, cidade, cep)
 }
 
@@ -247,7 +247,7 @@ attribute_layout manual
 entity Customer {
   id key
   name
-  phones multivalued [offset: 0, 15]
+  phones multivalued
   address composite(street, city, zip)
 }
 

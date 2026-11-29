@@ -106,7 +106,7 @@ Atributos são colocados dentro das chaves de entidades ou relacionamentos.
 - **Composto (`composite`)**: Atributo composto de sub-atributos (representado hierarquicamente).
   `endereco composite(rua, cidade, cep)`
 - **Offset e Estilo Manual**: É possível passar coordenadas relativas e cores personalizadas:
-  `telefones multivalued [offset: 0, 15, fill: "blue"]`
+  `telefones multivalued [offset: 0, 80, fill: "blue"]`
 
 ---
 

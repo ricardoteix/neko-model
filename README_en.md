@@ -106,7 +106,7 @@ Attributes are listed inside the curly braces of entities or relationships.
 - **Composite (`composite`)**: An attribute made of sub-attributes (rendered hierarchically).
   `address composite(street, city, zip)`
 - **Manual Offset and Style**: You can pass relative coordinates and custom colors to override positioning:
-  `phones multivalued [offset: 0, 15, fill: "blue"]`
+  `phones multivalued [offset: 0, 80, fill: "blue"]`
 
 ---
 
