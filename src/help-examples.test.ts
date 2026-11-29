@@ -19,7 +19,9 @@ describe("Help & Examples Catalog Validation", () => {
       expect(ast).toBeDefined();
       const layout = layoutDiagram(ast);
       expect(layout).toBeDefined();
-      expect(layout.nodes.size).toBeGreaterThan(0);
+      if (item.id !== "blank-canvas") {
+        expect(layout.nodes.size).toBeGreaterThan(0);
+      }
       const svg = render(item.code["pt-br"]);
       expect(svg).toContain("<svg");
     });
@@ -29,7 +31,9 @@ describe("Help & Examples Catalog Validation", () => {
       expect(ast).toBeDefined();
       const layout = layoutDiagram(ast);
       expect(layout).toBeDefined();
-      expect(layout.nodes.size).toBeGreaterThan(0);
+      if (item.id !== "blank-canvas") {
+        expect(layout.nodes.size).toBeGreaterThan(0);
+      }
       const svg = render(item.code.en);
       expect(svg).toContain("<svg");
     });

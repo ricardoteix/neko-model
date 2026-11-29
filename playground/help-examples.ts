@@ -33,6 +33,36 @@ export interface HelpItem {
 
 export const HELP_ITEMS: HelpItem[] = [
   {
+    id: "blank-canvas",
+    category: "entities",
+    badge: {
+      "pt-br": "Em Branco",
+      en: "Blank Canvas"
+    },
+    title: {
+      "pt-br": "Diagrama em Branco",
+      en: "Blank Diagram"
+    },
+    concept: {
+      "pt-br": "Inicia um novo diagrama com o cabeçalho de configuração básico, pronto para modelar do zero com canvas limpo.",
+      en: "Starts a new clean diagram with minimal configuration headers, ready to model from scratch."
+    },
+    notation: {
+      "pt-br": "Canvas limpo sem entidades ou relacionamentos predefinidos.",
+      en: "Clean canvas without predefined entities or relationships."
+    },
+    code: {
+      "pt-br": `chenER
+tema default
+layout_atributos manual
+`,
+      en: `chenER
+theme default
+attribute_layout manual
+`
+    }
+  },
+  {
     id: "strong-entity",
     category: "entities",
     badge: {

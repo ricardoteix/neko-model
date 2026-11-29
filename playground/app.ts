@@ -12,6 +12,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const preview = document.getElementById("canvas-preview") as HTMLDivElement;
   const themeSelect = document.getElementById("theme-select") as HTMLSelectElement;
   const spacingSelect = document.getElementById("spacing-select") as HTMLSelectElement;
+  const btnNew = document.getElementById("btn-new") as HTMLButtonElement;
   const btnCopy = document.getElementById("btn-copy") as HTMLButtonElement;
   const btnOpenNkm = document.getElementById("btn-open-nkm") as HTMLButtonElement;
   const inputOpenNkm = document.getElementById("input-open-nkm") as HTMLInputElement;
@@ -287,6 +288,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let gridSize = 20;
 
+  function updateGridVisual() {
+    const gridBg = document.querySelector(".grid-background") as HTMLElement;
+    if (!gridBg) return;
+    if (chkSnap && chkSnap.checked) {
+      gridBg.style.display = "block";
+      const scaledSize = gridSize * currentZoom;
+      gridBg.style.backgroundSize = `${scaledSize}px ${scaledSize}px`;
+      gridBg.style.backgroundPosition = `${panX}px ${panY}px`;
+    } else {
+      gridBg.style.display = "none";
+    }
+  }
+
   // 1. Undo/Redo state recorders
   function recordState() {
     if (undoStack.length === 0 || undoStack[undoStack.length - 1] !== editor.value) {
@@ -461,10 +475,13 @@ document.addEventListener("DOMContentLoaded", () => {
   if (selectSnapSize) {
     selectSnapSize.addEventListener("change", () => {
       gridSize = parseInt(selectSnapSize.value) || 20;
-      const gridBg = document.querySelector(".grid-background") as HTMLElement;
-      if (gridBg) {
-        gridBg.style.backgroundSize = `${gridSize}px ${gridSize}px`;
-      }
+      updateGridVisual();
+    });
+  }
+
+  if (chkSnap) {
+    chkSnap.addEventListener("change", () => {
+      updateGridVisual();
     });
   }
 
@@ -1310,6 +1327,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const optSpClassic = document.getElementById("opt-spacing-classic");
     if (optSpClassic) optSpClassic.textContent = t.header.spacingClassic;
 
+    const lblBtnNew = document.getElementById("lbl-btn-new");
+    if (lblBtnNew) lblBtnNew.textContent = (t.header as any).newDiagram || "Novo";
+    if (btnNew) btnNew.title = (t.header as any).newDiagramTitle || "Novo Diagrama (Em branco)";
+
     if (btnCopy) {
       btnCopy.textContent = t.header.copyCode;
       btnCopy.title = t.header.copyCode;
@@ -2001,6 +2022,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (viewportG) {
       viewportG.setAttribute("transform", `translate(${panX}, ${panY}) scale(${currentZoom})`);
     }
+    updateGridVisual();
   }
 
   btnZoomIn.addEventListener("click", () => {
@@ -2386,6 +2408,33 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  function openBlankDiagram() {
+    const lang = getLanguage();
+    const minimalHeader = lang === "pt-br" ? MINIMAL_HEADER_PT : MINIMAL_HEADER_EN;
+    const currentCode = editor.value.trim();
+    const isEmptyOrMinimal = !currentCode || currentCode === MINIMAL_HEADER_PT.trim() || currentCode === MINIMAL_HEADER_EN.trim();
+    const skipConfirm = sessionStorage.getItem(SESSION_KEY_SKIP_CONFIRM) === "true";
+
+    const doReset = () => {
+      recordState();
+      editor.value = minimalHeader;
+      compileDiagram();
+    };
+
+    if (isEmptyOrMinimal || skipConfirm) {
+      doReset();
+      return;
+    }
+
+    openConfirmReplaceModal(doReset);
+  }
+
+  if (btnNew) {
+    btnNew.addEventListener("click", () => {
+      openBlankDiagram();
+    });
+  }
+
   function renderHelpItems() {
     if (!helpDrawerBody) return;
     const lang = getLanguage();
@@ -2684,6 +2733,9 @@ document.addEventListener("DOMContentLoaded", () => {
   // Set initial cursor state
   preview.style.cursor = "default";
   preview.parentElement?.classList.remove("tool-pan", "is-panning");
+
+  // Initial grid visual state
+  updateGridVisual();
 
   // Initial compile run
   compileDiagram();
