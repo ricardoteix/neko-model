@@ -2319,13 +2319,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function loadExampleIntoEditor(item: HelpItem) {
     const currentCode = editor.value.trim();
-    const ptDefault = DEFAULT_DIAGRAM_PT.trim();
-    const enDefault = DEFAULT_DIAGRAM_EN.trim();
-
-    const isUnmodified = !currentCode || currentCode === ptDefault || currentCode === enDefault;
+    const isEmpty = !currentCode;
     const skipConfirm = sessionStorage.getItem(SESSION_KEY_SKIP_CONFIRM) === "true";
 
-    if (isUnmodified || skipConfirm) {
+    if (isEmpty || skipConfirm) {
       applyExampleCode(item);
       return;
     }

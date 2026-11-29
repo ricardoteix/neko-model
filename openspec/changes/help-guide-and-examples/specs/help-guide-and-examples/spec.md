@@ -23,14 +23,18 @@ The system SHALL provide an organized catalog of Peter Chen ER concepts and exec
 - **THEN** all titles, explanations, concept summaries, and example DSL code snippets SHALL automatically update to the selected language
 
 ### Requirement: Safe One-Click Example Loading
-The system SHALL allow users to load any example from the help drawer directly into the active editor, with a confirmation guard against accidental data loss.
+The system SHALL allow users to load any example from the help drawer directly into the active editor, with a confirmation guard against accidental data loss and session-level preference persistence.
 
-#### Scenario: Loading example when editor has custom code
-- **WHEN** the user clicks "Carregar Exemplo" (or "Load Example") on an item and the editor contains modified code
-- **THEN** the system SHALL display a confirmation prompt before overwriting the editor
+#### Scenario: Loading example when editor contains code
+- **WHEN** the user clicks "Carregar Exemplo" (or "Load Example") on an item and the editor contains code (including the initial starter diagram)
+- **THEN** the system SHALL display the confirmation modal before overwriting the editor unless the user has opted into "Não perguntar novamente nesta sessão"
 - **THEN** if confirmed, the editor content SHALL be replaced with the example code and the canvas immediately recompiled and rendered
 - **THEN** if cancelled, the editor content SHALL remain untouched
 
-#### Scenario: Loading example into unmodified editor
-- **WHEN** the user clicks "Carregar Exemplo" and the editor is empty or in the initial default state
+#### Scenario: Loading example into completely empty editor
+- **WHEN** the user clicks "Carregar Exemplo" and the editor is completely empty
 - **THEN** the system SHALL immediately load the example into the editor and recompile the diagram without prompting confirmation
+
+#### Scenario: Skip confirmation via session preference
+- **WHEN** the user has previously confirmed replacement with the "Não perguntar novamente nesta sessão" option checked
+- **THEN** subsequent example loads in the same session SHALL replace the editor content immediately without showing the modal
