@@ -105,6 +105,9 @@ const BASE_STYLES = `
     background-color: var(--chen-bg);
     font-family: 'Outfit', 'Inter', 'Segoe UI', Roboto, sans-serif;
   }
+  svg.chen-er-diagram.interactive {
+    background-color: transparent !important;
+  }
   .chen-text {
     font-size: 13px;
     font-weight: 500;
@@ -261,7 +264,8 @@ export function renderSVG(graph: PositionedGraph, options: RenderOptions = {}): 
 
   const minX = graph.minX ?? 0;
   const minY = graph.minY ?? 0;
-  let output = `<svg class="chen-er-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${graph.width} ${graph.height}" width="100%" height="100%">\n`;
+  const interactiveClass = options.interactive ? " interactive" : "";
+  let output = `<svg class="chen-er-diagram${interactiveClass}" xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${graph.width} ${graph.height}" width="100%" height="100%">\n`;
   
   // Inject stylesheets
   output += `  <style>\n${themeCSS}\n${BASE_STYLES}\n  </style>\n\n`;

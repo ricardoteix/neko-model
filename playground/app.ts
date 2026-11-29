@@ -376,6 +376,10 @@ document.addEventListener("DOMContentLoaded", () => {
       
       // Update DOM
       preview.innerHTML = svg;
+      const svgEl = preview.querySelector("svg");
+      if (svgEl) {
+        svgEl.style.backgroundColor = "transparent";
+      }
       
       // Wrap canvas content in viewport `<g>` group for panning and zooming
       wrapSVGViewport();
