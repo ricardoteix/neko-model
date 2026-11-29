@@ -1,6 +1,7 @@
 import { render, parseDSL, stringifyAST, layoutDiagram } from "../src/index";
 import { StyleOverride, Attribute } from "../src/types";
 import { initLanguage, getLanguage, setLanguage, getTranslation, DEFAULT_DIAGRAM_PT, DEFAULT_DIAGRAM_EN } from "./i18n";
+import { HELP_ITEMS, HelpCategory, HelpItem } from "./help-examples";
 import { EditorView, basicSetup } from "codemirror";
 import { Compartment } from "@codemirror/state";
 import { getNekoEditorExtensions } from "./neko-lang";
@@ -38,6 +39,16 @@ document.addEventListener("DOMContentLoaded", () => {
   const errorFooter = document.getElementById("error-footer") as HTMLElement;
   const btnCloseError = document.getElementById("btn-close-error") as HTMLButtonElement;
   const errorMessage = document.getElementById("error-message") as HTMLElement;
+
+  const btnHelp = document.getElementById("btn-help") as HTMLButtonElement;
+  const helpDrawer = document.getElementById("help-drawer") as HTMLElement;
+  const btnCloseHelp = document.getElementById("btn-close-help") as HTMLButtonElement;
+  const helpSearchInput = document.getElementById("help-search-input") as HTMLInputElement;
+  const btnClearSearch = document.getElementById("btn-clear-search") as HTMLButtonElement;
+  const helpCategoriesBar = document.getElementById("help-categories-bar") as HTMLDivElement;
+  const helpDrawerBody = document.getElementById("help-drawer-body") as HTMLDivElement;
+  let activeHelpCategory: HelpCategory = "all";
+  let helpSearchQuery = "";
 
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
   const themeCompartment = new Compartment();
@@ -507,6 +518,9 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       isDragging = false;
       if (e.key === "Escape") {
+        if (helpDrawer && helpDrawer.classList.contains("open")) {
+          toggleHelpDrawer(false);
+        }
         clearSelection();
       }
     }
@@ -1271,6 +1285,31 @@ document.addEventListener("DOMContentLoaded", () => {
     if (lblExportPng) lblExportPng.textContent = (t.header as any).exportPng || "Exportar PNG";
     if (btnExportPng) btnExportPng.title = (t.header as any).exportPng || "Exportar PNG";
 
+    const lblBtnHelp = document.getElementById("lbl-btn-help");
+    if (lblBtnHelp) lblBtnHelp.textContent = (t.header as any).help || "Guia & Exemplos";
+    if (btnHelp) btnHelp.title = (t.header as any).helpTitle || "Guia de Conceitos e Exemplos (Chen ER)";
+
+    // Help & Examples Drawer
+    const lblHelpTitle = document.getElementById("lbl-help-title");
+    if (lblHelpTitle) lblHelpTitle.textContent = (t as any).help?.title || "Guia & Exemplos";
+    const lblHelpSubtitle = document.getElementById("lbl-help-subtitle");
+    if (lblHelpSubtitle) lblHelpSubtitle.textContent = (t as any).help?.subtitle || "Aprenda a notação Chen e carregue modelos prontos";
+    if (helpSearchInput) helpSearchInput.placeholder = (t as any).help?.searchPlaceholder || "Filtrar por conceito, atributo, relação...";
+    if (btnCloseHelp) btnCloseHelp.title = (t as any).help?.closeTitle || "Fechar (Esc)";
+
+    const catChipAll = document.getElementById("cat-chip-all");
+    if (catChipAll) catChipAll.textContent = (t as any).help?.allCategories || "Todos";
+    const catChipEntities = document.getElementById("cat-chip-entities");
+    if (catChipEntities) catChipEntities.textContent = (t as any).help?.catEntities || "Entidades & Atributos";
+    const catChipRels = document.getElementById("cat-chip-relationships");
+    if (catChipRels) catChipRels.textContent = (t as any).help?.catRelationships || "Relacionamentos";
+    const catChipPart = document.getElementById("cat-chip-participation");
+    if (catChipPart) catChipPart.textContent = (t as any).help?.catParticipation || "Participação";
+    const catChipSpec = document.getElementById("cat-chip-specialization");
+    if (catChipSpec) catChipSpec.textContent = (t as any).help?.catSpecialization || "Especialização";
+    const catChipMini = document.getElementById("cat-chip-miniworlds");
+    if (catChipMini) catChipMini.textContent = (t as any).help?.catMiniworlds || "Minimundos";
+
     // Toolbox
     const toolboxTitle = document.getElementById("toolbox-title");
     if (toolboxTitle) toolboxTitle.textContent = t.toolbox.title;
@@ -1338,6 +1377,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (inspectorEmptyState) inspectorEmptyState.textContent = t.inspector.emptyState;
 
     renderInspector();
+    renderHelpItems();
   }
 
   function renderInspector() {
@@ -2204,6 +2244,204 @@ document.addEventListener("DOMContentLoaded", () => {
         splitter.classList.remove("dragging");
         document.body.style.cursor = "";
       }
+    });
+  }
+
+  // 5. Help & Examples Drawer
+  function escapeHtml(str: string): string {
+    return str
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
+  function toggleHelpDrawer(open?: boolean) {
+    if (!helpDrawer) return;
+    const shouldOpen = open !== undefined ? open : !helpDrawer.classList.contains("open");
+    if (shouldOpen) {
+      helpDrawer.classList.add("open");
+      btnHelp?.classList.add("active");
+      renderHelpItems();
+    } else {
+      helpDrawer.classList.remove("open");
+      btnHelp?.classList.remove("active");
+    }
+  }
+
+  function loadExampleIntoEditor(item: HelpItem) {
+    const lang = getLanguage();
+    const t = getTranslation() as any;
+    const currentCode = editor.value.trim();
+    const ptDefault = DEFAULT_DIAGRAM_PT.trim();
+    const enDefault = DEFAULT_DIAGRAM_EN.trim();
+
+    const isUnmodified = !currentCode || currentCode === ptDefault || currentCode === enDefault;
+
+    if (!isUnmodified) {
+      const confirmMsg = t.help?.confirmReplace || "Substituir o código atual no editor pelo exemplo selecionado?";
+      if (!window.confirm(confirmMsg)) {
+        return;
+      }
+    }
+
+    recordState();
+    editor.value = item.code[lang] || item.code["pt-br"];
+    compileDiagram();
+  }
+
+  function renderHelpItems() {
+    if (!helpDrawerBody) return;
+    const lang = getLanguage();
+    const t = getTranslation() as any;
+    const query = helpSearchQuery.trim().toLowerCase();
+
+    const filtered = HELP_ITEMS.filter((item) => {
+      if (activeHelpCategory !== "all" && item.category !== activeHelpCategory) {
+        return false;
+      }
+      if (!query) return true;
+      const title = (item.title[lang] || "").toLowerCase();
+      const concept = (item.concept[lang] || "").toLowerCase();
+      const notation = (item.notation[lang] || "").toLowerCase();
+      const code = (item.code[lang] || "").toLowerCase();
+      const badge = (item.badge[lang] || "").toLowerCase();
+      return (
+        title.includes(query) ||
+        concept.includes(query) ||
+        notation.includes(query) ||
+        code.includes(query) ||
+        badge.includes(query)
+      );
+    });
+
+    if (filtered.length === 0) {
+      helpDrawerBody.innerHTML = `
+        <div class="help-empty-message">
+          ${t.help?.noResults || "Nenhum exemplo encontrado para essa busca."}
+        </div>
+      `;
+      return;
+    }
+
+    helpDrawerBody.innerHTML = "";
+
+    for (const item of filtered) {
+      const card = document.createElement("div");
+      card.className = "help-card";
+      card.dataset.id = item.id;
+
+      const header = document.createElement("div");
+      header.className = "help-card-header";
+      header.innerHTML = `
+        <span class="help-card-badge">${escapeHtml(item.badge[lang] || item.badge["pt-br"])}</span>
+      `;
+
+      const title = document.createElement("h3");
+      title.className = "help-card-title";
+      title.textContent = item.title[lang] || item.title["pt-br"];
+
+      const concept = document.createElement("p");
+      concept.className = "help-card-concept";
+      concept.textContent = item.concept[lang] || item.concept["pt-br"];
+
+      const notation = document.createElement("div");
+      notation.className = "help-card-notation";
+      notation.innerHTML = `
+        <span class="help-card-notation-icon">📌</span>
+        <span><strong>${t.help?.chenNotation || "Notação Chen:"}</strong> ${escapeHtml(item.notation[lang] || item.notation["pt-br"])}</span>
+      `;
+
+      const codeContainer = document.createElement("div");
+      codeContainer.className = "help-card-code-container";
+      const pre = document.createElement("pre");
+      pre.className = "help-card-code";
+      pre.textContent = item.code[lang] || item.code["pt-br"];
+      codeContainer.appendChild(pre);
+
+      const actions = document.createElement("div");
+      actions.className = "help-card-actions";
+
+      const btnLoad = document.createElement("button");
+      btnLoad.className = "btn btn-primary";
+      btnLoad.innerHTML = `<span>📥</span> ${t.help?.loadExample || "Carregar no Editor"}`;
+      btnLoad.addEventListener("click", () => {
+        loadExampleIntoEditor(item);
+      });
+
+      const btnCopyCode = document.createElement("button");
+      btnCopyCode.className = "btn";
+      btnCopyCode.innerHTML = `<span>📋</span> ${t.help?.copyCode || "Copiar Código"}`;
+      btnCopyCode.addEventListener("click", () => {
+        const snippet = item.code[lang] || item.code["pt-br"];
+        navigator.clipboard.writeText(snippet).then(() => {
+          btnCopyCode.innerHTML = `<span>✓</span> ${t.help?.copied || "Copiado!"}`;
+          setTimeout(() => {
+            btnCopyCode.innerHTML = `<span>📋</span> ${t.help?.copyCode || "Copiar Código"}`;
+          }, 2000);
+        });
+      });
+
+      actions.appendChild(btnLoad);
+      actions.appendChild(btnCopyCode);
+
+      card.appendChild(header);
+      card.appendChild(title);
+      card.appendChild(concept);
+      card.appendChild(notation);
+      card.appendChild(codeContainer);
+      card.appendChild(actions);
+
+      helpDrawerBody.appendChild(card);
+    }
+  }
+
+  if (btnHelp) {
+    btnHelp.addEventListener("click", () => {
+      toggleHelpDrawer();
+    });
+  }
+
+  if (btnCloseHelp) {
+    btnCloseHelp.addEventListener("click", () => {
+      toggleHelpDrawer(false);
+    });
+  }
+
+  if (helpSearchInput) {
+    helpSearchInput.addEventListener("input", () => {
+      helpSearchQuery = helpSearchInput.value;
+      if (btnClearSearch) {
+        if (helpSearchQuery) {
+          btnClearSearch.classList.remove("hidden");
+        } else {
+          btnClearSearch.classList.add("hidden");
+        }
+      }
+      renderHelpItems();
+    });
+  }
+
+  if (btnClearSearch) {
+    btnClearSearch.addEventListener("click", () => {
+      if (helpSearchInput) helpSearchInput.value = "";
+      helpSearchQuery = "";
+      btnClearSearch.classList.add("hidden");
+      renderHelpItems();
+      helpSearchInput?.focus();
+    });
+  }
+
+  if (helpCategoriesBar) {
+    const chips = helpCategoriesBar.querySelectorAll(".help-cat-chip");
+    chips.forEach((chip) => {
+      chip.addEventListener("click", () => {
+        chips.forEach((c) => c.classList.remove("active"));
+        chip.classList.add("active");
+        activeHelpCategory = (chip.getAttribute("data-cat") as HelpCategory) || "all";
+        renderHelpItems();
+      });
     });
   }
 

@@ -68,8 +68,43 @@
             </button>
           </div>
         </div>
+        <button id="btn-help" class="btn" title="Guia de Conceitos e Exemplos (Chen ER)">
+          <span style="margin-right: 4px;">📚</span><span id="lbl-btn-help">Guia & Exemplos</span>
+        </button>
       </div>
     </header>
+
+    <!-- Non-Blocking Help & Examples Drawer -->
+    <aside id="help-drawer" class="help-drawer" aria-label="Help and Examples">
+      <div class="help-drawer-header">
+        <div class="help-drawer-title-group">
+          <div class="help-drawer-icon">📚</div>
+          <div>
+            <h2 id="lbl-help-title">Guia & Exemplos</h2>
+            <p id="lbl-help-subtitle" class="help-drawer-subtitle">Aprenda a notação Chen e carregue modelos prontos</p>
+          </div>
+        </div>
+        <button id="btn-close-help" class="btn-icon" title="Fechar (Esc)">✕</button>
+      </div>
+
+      <div class="help-drawer-search-bar">
+        <input type="text" id="help-search-input" placeholder="Filtrar por conceito, atributo, relação..." autocomplete="off" />
+        <button id="btn-clear-search" class="btn-clear-search hidden" title="Limpar">✕</button>
+      </div>
+
+      <div class="help-categories" id="help-categories-bar">
+        <button class="help-cat-chip active" data-cat="all" id="cat-chip-all">Todos</button>
+        <button class="help-cat-chip" data-cat="entities" id="cat-chip-entities">Entidades & Atributos</button>
+        <button class="help-cat-chip" data-cat="relationships" id="cat-chip-relationships">Relacionamentos</button>
+        <button class="help-cat-chip" data-cat="participation" id="cat-chip-participation">Participação</button>
+        <button class="help-cat-chip" data-cat="specialization" id="cat-chip-specialization">Especialização</button>
+        <button class="help-cat-chip" data-cat="miniworlds" id="cat-chip-miniworlds">Minimundos</button>
+      </div>
+
+      <div class="help-drawer-body" id="help-drawer-body">
+        <!-- Rendered dynamically -->
+      </div>
+    </aside>
 
     <!-- Main Workspace -->
     <main class="workspace">
