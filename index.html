@@ -8,56 +8,133 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <script type="module" crossorigin src="./assets/index-CXv9CjTN.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DU9ZuI62.css">
+  <script type="module" crossorigin src="./assets/index-BxjP3D1n.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-D7LPdZLj.css">
 </head>
 <body>
   <div class="app-container">
     <!-- Header -->
     <header class="app-header">
-      <div class="logo-section">
-        <img src="./assets/neko-model-icon-BBcLl3tI.png" alt="Neko Model Logo" class="brand-icon" />
-        <h1>Neko Model <span class="badge">Playground</span></h1>
+      <div class="header-left-section">
+        <div class="dropdown-wrapper hamburger-wrapper" id="hamburger-wrapper">
+          <button id="btn-menu" class="btn btn-icon-only hamburger-btn" title="Menu Principal (Alt+M)" aria-label="Menu Principal" aria-expanded="false">
+            <span class="hamburger-icon">☰</span>
+          </button>
+          
+          <!-- Hamburger Dropdown Menu -->
+          <div id="hamburger-menu" class="hamburger-menu dropdown-menu hidden" role="menu">
+            <!-- File Section -->
+            <div class="menu-section-header" id="menu-lbl-file">Arquivo</div>
+            <button id="btn-new" class="dropdown-item menu-action-btn" title="Novo Diagrama (Em branco)">
+              <span class="menu-item-icon">📄</span>
+              <span id="lbl-btn-new" class="menu-item-label">Novo</span>
+            </button>
+            <button id="btn-open-nkm" class="dropdown-item menu-action-btn" title="Abrir arquivo .nkm">
+              <span class="menu-item-icon">📂</span>
+              <span id="lbl-btn-open-nkm" class="menu-item-label">Abrir .nkm</span>
+            </button>
+            <input type="file" id="input-open-nkm" accept=".nkm,.txt" style="display: none;" />
+            <button id="btn-export-nkm" class="dropdown-item menu-action-btn" title="Exportar .nkm">
+              <span class="menu-item-icon">💾</span>
+              <span id="lbl-btn-export-nkm" class="menu-item-label">Exportar .nkm</span>
+            </button>
+            <button id="btn-copy" class="dropdown-item menu-action-btn" title="Copiar Código">
+              <span class="menu-item-icon">📋</span>
+              <span id="lbl-btn-copy" class="menu-item-label">Copiar Código</span>
+            </button>
+
+            <div class="menu-divider"></div>
+
+            <!-- Export Section -->
+            <div class="menu-section-header" id="menu-lbl-export">Exportar Imagem</div>
+            <button id="btn-menu-export-svg" class="dropdown-item menu-action-btn">
+              <span class="menu-item-icon">🖼️</span>
+              <span id="lbl-menu-export-svg">Exportar SVG</span>
+            </button>
+            <button id="btn-menu-export-png" class="dropdown-item menu-action-btn">
+              <span class="menu-item-icon">🎨</span>
+              <span id="lbl-menu-export-png">Exportar PNG</span>
+            </button>
+
+            <div class="menu-divider"></div>
+
+            <!-- Preferences Section -->
+            <div class="menu-accordion-header" id="menu-preferences-toggle">
+              <span class="menu-item-icon">⚙️</span>
+              <span id="menu-lbl-preferences" class="menu-accordion-title">Preferências</span>
+              <span class="menu-accordion-arrow">▾</span>
+            </div>
+            
+            <div id="menu-preferences-content" class="menu-preferences-content">
+              <!-- Theme -->
+              <div class="menu-pref-row">
+                <label for="theme-select" id="lbl-theme-select">Tema:</label>
+                <select id="theme-select" class="menu-select">
+                  <option value="default" id="opt-theme-default" selected>Padrão (Claro)</option>
+                  <option value="dark" id="opt-theme-dark">Modo Escuro</option>
+                  <option value="forest" id="opt-theme-forest">Verde Floresta</option>
+                  <option value="neutral" id="opt-theme-neutral">Neutro (P&B)</option>
+                </select>
+              </div>
+
+              <!-- Language -->
+              <div class="menu-pref-row">
+                <label for="lang-select" id="lbl-lang-select">Idioma:</label>
+                <select id="lang-select" class="menu-select">
+                  <option value="pt-br" selected>Português</option>
+                  <option value="en">English</option>
+                </select>
+              </div>
+
+              <!-- Spacing -->
+              <div class="menu-pref-row">
+                <label for="spacing-select" id="lbl-spacing-select">Espaçamento:</label>
+                <select id="spacing-select" class="menu-select">
+                  <option value="manual" id="opt-spacing-manual" selected>Manual (Padrão)</option>
+                  <option value="default" id="opt-spacing-default">Dinâmico</option>
+                  <option value="zigzag" id="opt-spacing-zigzag">Zigue-zague Alternado</option>
+                  <option value="classic" id="opt-spacing-classic">Clássico (Legado)</option>
+                </select>
+              </div>
+
+              <!-- Grid Color Customization -->
+              <div class="menu-pref-col">
+                <div class="menu-pref-row" style="margin-bottom: 6px;">
+                  <label for="input-grid-color" id="lbl-grid-color">Cor da Grade:</label>
+                  <div class="grid-color-picker-wrapper">
+                    <input type="color" id="input-grid-color" value="#0f1e36" title="Escolher cor da grade" />
+                  </div>
+                </div>
+                <div class="grid-color-presets">
+                  <button type="button" class="grid-preset-btn" data-color="subtle" id="btn-grid-subtle" title="Grade sutil">Sutil</button>
+                  <button type="button" class="grid-preset-btn" data-color="default" id="btn-grid-default" title="Grade padrão">Padrão</button>
+                  <button type="button" class="grid-preset-btn" data-color="contrast" id="btn-grid-contrast" title="Grade contraste">Contraste</button>
+                  <button type="button" class="grid-preset-btn grid-preset-reset" id="btn-grid-reset" title="Restaurar padrão do tema">↺</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="menu-divider"></div>
+
+            <!-- About Button -->
+            <button id="btn-about" class="dropdown-item menu-action-btn" title="Sobre o Neko Model">
+              <span class="menu-item-icon">ℹ️</span>
+              <span id="lbl-btn-about" class="menu-item-label">Sobre o Neko Model</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="logo-section">
+          <img src="./assets/neko-model-icon-BBcLl3tI.png" alt="Neko Model Logo" class="brand-icon" />
+          <h1>Neko Model <span class="badge">Playground</span></h1>
+        </div>
+
+        <div class="file-status-indicator" id="file-status-indicator" title="Arquivo em edição">
+          <span class="file-name-tag" id="header-file-name">diagrama.nkm</span>
+        </div>
       </div>
+
       <div class="controls-section">
-        <div class="select-wrapper">
-          <label for="lang-select" id="lbl-lang-select">Idioma:</label>
-          <select id="lang-select">
-            <option value="pt-br" selected>Português</option>
-            <option value="en">English</option>
-          </select>
-        </div>
-        <div class="select-wrapper">
-          <label for="theme-select" id="lbl-theme-select">Tema:</label>
-          <select id="theme-select">
-            <option value="default" id="opt-theme-default" selected>Padrão (Claro)</option>
-            <option value="dark" id="opt-theme-dark">Modo Escuro</option>
-            <option value="forest" id="opt-theme-forest">Verde Floresta</option>
-            <option value="neutral" id="opt-theme-neutral">Neutro (P&B)</option>
-          </select>
-        </div>
-        <div class="select-wrapper">
-          <label for="spacing-select" id="lbl-spacing-select">Espaçamento de Atributos:</label>
-          <select id="spacing-select">
-            <option value="manual" id="opt-spacing-manual" selected>Manual (Padrão)</option>
-            <option value="default" id="opt-spacing-default">Dinâmico</option>
-            <option value="zigzag" id="opt-spacing-zigzag">Zigue-zague Alternado</option>
-            <option value="classic" id="opt-spacing-classic">Clássico (Legado)</option>
-          </select>
-        </div>
-        <button id="btn-new" class="btn" title="Novo Diagrama (Em branco)">
-          <span style="margin-right: 4px;">📄</span><span id="lbl-btn-new">Novo</span>
-        </button>
-        <button id="btn-copy" class="btn" title="Copiar Código">
-          Copiar Código
-        </button>
-        <button id="btn-open-nkm" class="btn" title="Abrir arquivo .nkm">
-          Abrir .nkm
-        </button>
-        <input type="file" id="input-open-nkm" accept=".nkm,.txt" style="display: none;" />
-        <button id="btn-export-nkm" class="btn" title="Exportar .nkm">
-          Exportar .nkm
-        </button>
         <div class="dropdown-wrapper" id="dropdown-export-wrapper">
           <button id="btn-export-img" class="btn btn-primary" title="Exportar Imagem">
             <span id="lbl-export-img">Exportar Imagem</span>
@@ -164,30 +241,30 @@
       <section class="panel visualizer-panel">
         <div class="panel-header">
           <h2 id="visualizer-title">Visualização</h2>
-          <div class="canvas-actions" style="display: flex; gap: 8px; align-items: center;">
-            <button id="btn-undo" class="btn btn-sm" title="Desfazer (Ctrl+Z)" disabled>↶</button>
-            <button id="btn-redo" class="btn btn-sm" title="Refazer (Ctrl+Y)" disabled>↷</button>
-            <div style="width: 1px; height: 16px; background: var(--border-color);"></div>
-            <button id="btn-zoom-out" class="btn btn-sm" title="Diminuir Zoom">-</button>
-            <button id="btn-zoom-in" class="btn btn-sm" title="Aumentar Zoom">+</button>
+          <div class="canvas-actions">
+            <button id="btn-undo" class="btn btn-sm btn-icon-action" title="Desfazer (Ctrl+Z)" disabled>↶</button>
+            <button id="btn-redo" class="btn btn-sm btn-icon-action" title="Refazer (Ctrl+Y)" disabled>↷</button>
+            <div class="canvas-actions-divider"></div>
+            <button id="btn-zoom-out" class="btn btn-sm btn-icon-action" title="Diminuir Zoom">−</button>
+            <button id="btn-zoom-in" class="btn btn-sm btn-icon-action" title="Aumentar Zoom">+</button>
             <button id="btn-zoom-reset" class="btn btn-sm">Resetar</button>
-            <div style="width: 1px; height: 16px; background: var(--border-color);"></div>
-            <button id="btn-align-h" class="btn btn-sm" title="Alinhar Horizontalmente" style="font-size: 10px; padding: 2px 6px;">Alinhar H</button>
-            <button id="btn-align-v" class="btn btn-sm" title="Alinhar Verticalmente" style="font-size: 10px; padding: 2px 6px;">Alinhar V</button>
-            <div style="width: 1px; height: 16px; background: var(--border-color);"></div>
-            <label class="inspector-checkbox" style="margin: 0; font-size: 11px; color: var(--color-muted); display: flex; align-items: center; gap: 4px; user-select: none;">
+            <div class="canvas-actions-divider"></div>
+            <button id="btn-align-h" class="btn btn-sm" title="Alinhar Horizontalmente">Alinhar H</button>
+            <button id="btn-align-v" class="btn btn-sm" title="Alinhar Verticalmente">Alinhar V</button>
+            <div class="canvas-actions-divider"></div>
+            <label class="inspector-checkbox canvas-snap-label">
               <input type="checkbox" id="chk-snap" checked /> <span id="lbl-snap">Grade</span>
             </label>
-            <div class="select-wrapper" style="margin: 0 4px; font-size: 11px;">
-              <select id="select-snap-size" style="padding: 2px 6px; font-size: 11px; height: auto;">
+            <div class="select-wrapper canvas-snap-select-wrapper">
+              <select id="select-snap-size">
                 <option value="5">5px</option>
                 <option value="10">10px</option>
                 <option value="20" selected>20px</option>
                 <option value="40">40px</option>
               </select>
             </div>
-            <div style="width: 1px; height: 16px; background: var(--border-color);"></div>
-            <button id="btn-toggle-editor" class="btn btn-sm" style="background: rgba(6,182,212,0.1); border-color: rgba(6,182,212,0.3); color: var(--primary);">Código</button>
+            <div class="canvas-actions-divider"></div>
+            <button id="btn-toggle-editor" class="btn btn-sm btn-toggle-code">Código</button>
           </div>
         </div>
         <div class="canvas-container">
@@ -288,6 +365,45 @@
             <span id="welcome-lbl-dont-show">Não mostrar esta tela ao iniciar</span>
           </label>
           <button id="welcome-btn-start" class="btn btn-primary">Começar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- About Neko Model Modal -->
+    <div id="about-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="about-modal-title">
+      <div class="modal-card about-modal-card">
+        <div class="modal-header">
+          <div class="modal-icon-wrapper">🐱</div>
+          <div style="flex: 1;">
+            <h3 id="about-modal-title">Sobre o Neko Model</h3>
+            <p id="about-modal-subtitle" class="about-modal-subtitle">Modelagem Conceitual de Banco de Dados (Notação Chen)</p>
+          </div>
+          <button id="about-btn-close" class="btn-icon" title="Fechar (Esc)">✕</button>
+        </div>
+        <div class="modal-body about-modal-body">
+          <div class="about-hero">
+            <div class="about-ascii">(=^･ω･^=)</div>
+            <div class="about-version" id="about-version-tag">Versão 1.2.0</div>
+            <p class="about-desc" id="about-desc-text">Editor visual e compilador declarativo de diagramas Entidade-Relacionamento baseado no modelo clássico de Peter Chen (1976).</p>
+          </div>
+          <div class="about-features">
+            <h4 id="about-features-title">Destaques</h4>
+            <ul>
+              <li id="about-feature-1">Sintaxe DSL declarativa (.nkm) bidirecional</li>
+              <li id="about-feature-2">Layout livre e posicionamento inteligente de atributos</li>
+              <li id="about-feature-3">Exportação em SVG vetorial e PNG de alta fidelidade</li>
+              <li id="about-feature-4">Temas personalizáveis, cor da grade e preferências salvas localmente</li>
+            </ul>
+          </div>
+          <div class="about-links">
+            <a href="https://github.com/ricardoteix/neko-model" target="_blank" rel="noopener noreferrer" class="about-link" id="about-link-github">
+              <span>🐙</span> <span id="lbl-about-github">Repositório no GitHub</span>
+            </a>
+            <span class="about-license-tag" id="lbl-about-license">Licença MIT</span>
+          </div>
+        </div>
+        <div class="modal-footer about-modal-footer">
+          <button id="about-btn-done" class="btn btn-primary">Fechar</button>
         </div>
       </div>
     </div>
