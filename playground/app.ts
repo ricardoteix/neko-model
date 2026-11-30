@@ -7,6 +7,29 @@ import { Compartment } from "@codemirror/state";
 import { getNekoEditorExtensions } from "./neko-lang";
 
 document.addEventListener("DOMContentLoaded", () => {
+  const STORAGE_KEY_SKIP_WELCOME = "neko_model_skip_welcome";
+  const STORAGE_KEY_THEME = "neko_model_theme";
+  const STORAGE_KEY_SPACING = "neko_model_spacing";
+  const STORAGE_KEY_GRID_COLOR = "neko_model_grid_color";
+
+  const btnMenu = document.getElementById("btn-menu") as HTMLButtonElement;
+  const hamburgerMenu = document.getElementById("hamburger-menu") as HTMLDivElement;
+  const btnMenuExportSvg = document.getElementById("btn-menu-export-svg") as HTMLButtonElement;
+  const btnMenuExportPng = document.getElementById("btn-menu-export-png") as HTMLButtonElement;
+  const menuPreferencesToggle = document.getElementById("menu-preferences-toggle") as HTMLDivElement;
+  const menuPreferencesContent = document.getElementById("menu-preferences-content") as HTMLDivElement;
+
+  const inputGridColor = document.getElementById("input-grid-color") as HTMLInputElement;
+  const btnGridSubtle = document.getElementById("btn-grid-subtle") as HTMLButtonElement;
+  const btnGridDefault = document.getElementById("btn-grid-default") as HTMLButtonElement;
+  const btnGridContrast = document.getElementById("btn-grid-contrast") as HTMLButtonElement;
+  const btnGridReset = document.getElementById("btn-grid-reset") as HTMLButtonElement;
+
+  const btnAbout = document.getElementById("btn-about") as HTMLButtonElement;
+  const aboutModal = document.getElementById("about-modal") as HTMLDivElement;
+  const aboutBtnClose = document.getElementById("about-btn-close") as HTMLButtonElement;
+  const aboutBtnDone = document.getElementById("about-btn-done") as HTMLButtonElement;
+
   const langSelect = document.getElementById("lang-select") as HTMLSelectElement;
   const editorContainer = document.getElementById("dsl-editor") as HTMLDivElement;
   const preview = document.getElementById("canvas-preview") as HTMLDivElement;
@@ -462,18 +485,81 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // Restore saved theme
+  const savedTheme = localStorage.getItem(STORAGE_KEY_THEME);
+  if (savedTheme && ["default", "dark", "forest", "neutral"].includes(savedTheme)) {
+    themeSelect.value = savedTheme;
+  }
+  updateBodyThemeClass();
+
   themeSelect.addEventListener("change", () => {
     updateBodyThemeClass();
+    localStorage.setItem(STORAGE_KEY_THEME, themeSelect.value);
     compileDiagram();
   });
-  updateBodyThemeClass();
+
+  // Restore saved spacing
+  const savedSpacing = localStorage.getItem(STORAGE_KEY_SPACING);
+  if (savedSpacing && ["manual", "default", "zigzag", "classic"].includes(savedSpacing)) {
+    spacingSelect.value = savedSpacing;
+  }
+
   spacingSelect.addEventListener("change", () => {
+    localStorage.setItem(STORAGE_KEY_SPACING, spacingSelect.value);
     if (parsedAST) {
       parsedAST.config.attribute_layout = spacingSelect.value;
       serializeAndSync();
     } else {
       compileDiagram();
     }
+  });
+
+  // Grid Color customization logic
+  function applyGridColor(color: string | null) {
+    if (color) {
+      document.documentElement.style.setProperty("--grid-line-color", color);
+      localStorage.setItem(STORAGE_KEY_GRID_COLOR, color);
+      if (inputGridColor && color.startsWith("#")) {
+        inputGridColor.value = color;
+      }
+    } else {
+      document.documentElement.style.removeProperty("--grid-line-color");
+      localStorage.removeItem(STORAGE_KEY_GRID_COLOR);
+    }
+  }
+
+  const savedGridColor = localStorage.getItem(STORAGE_KEY_GRID_COLOR);
+  if (savedGridColor) {
+    applyGridColor(savedGridColor);
+  }
+
+  inputGridColor?.addEventListener("input", () => {
+    applyGridColor(inputGridColor.value);
+  });
+
+  btnGridSubtle?.addEventListener("click", () => {
+    const isDark = document.body.classList.contains("dark") || 
+                   document.body.classList.contains("forest") || 
+                   document.body.classList.contains("neutral");
+    applyGridColor(isDark ? "rgba(255, 255, 255, 0.08)" : "rgba(15, 30, 54, 0.10)");
+  });
+
+  btnGridDefault?.addEventListener("click", () => {
+    const isDark = document.body.classList.contains("dark") || 
+                   document.body.classList.contains("forest") || 
+                   document.body.classList.contains("neutral");
+    applyGridColor(isDark ? "rgba(255, 255, 255, 0.18)" : "rgba(15, 30, 54, 0.22)");
+  });
+
+  btnGridContrast?.addEventListener("click", () => {
+    const isDark = document.body.classList.contains("dark") || 
+                   document.body.classList.contains("forest") || 
+                   document.body.classList.contains("neutral");
+    applyGridColor(isDark ? "rgba(255, 255, 255, 0.40)" : "rgba(15, 30, 54, 0.45)");
+  });
+
+  btnGridReset?.addEventListener("click", () => {
+    applyGridColor(null);
   });
 
   if (selectSnapSize) {
@@ -580,6 +666,14 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       isDragging = false;
       if (e.key === "Escape") {
+        if (aboutModal && !aboutModal.classList.contains("hidden")) {
+          closeAboutModal();
+          return;
+        }
+        if (hamburgerMenu && !hamburgerMenu.classList.contains("hidden")) {
+          toggleHamburgerMenu(false);
+          return;
+        }
         if (welcomeModal && !welcomeModal.classList.contains("hidden")) {
           closeWelcomeModal();
           return;
@@ -1335,18 +1429,18 @@ document.addEventListener("DOMContentLoaded", () => {
     if (lblBtnNew) lblBtnNew.textContent = (t.header as any).newDiagram || "Novo";
     if (btnNew) btnNew.title = (t.header as any).newDiagramTitle || "Novo Diagrama (Em branco)";
 
-    if (btnCopy) {
-      btnCopy.textContent = t.header.copyCode;
-      btnCopy.title = t.header.copyCode;
-    }
-    if (btnOpenNkm) {
-      btnOpenNkm.textContent = (t.header as any).openNkm || "Abrir .nkm";
-      btnOpenNkm.title = (t.header as any).openNkmTitle || "Abrir arquivo .nkm";
-    }
-    if (btnExportNkm) {
-      btnExportNkm.textContent = t.header.exportNkm;
-      btnExportNkm.title = t.header.exportNkm;
-    }
+    const lblBtnCopy = document.getElementById("lbl-btn-copy");
+    if (lblBtnCopy) lblBtnCopy.textContent = t.header.copyCode;
+    if (btnCopy) btnCopy.title = t.header.copyCode;
+
+    const lblBtnOpenNkm = document.getElementById("lbl-btn-open-nkm");
+    if (lblBtnOpenNkm) lblBtnOpenNkm.textContent = (t.header as any).openNkm || "Abrir .nkm";
+    if (btnOpenNkm) btnOpenNkm.title = (t.header as any).openNkmTitle || "Abrir arquivo .nkm";
+
+    const lblBtnExportNkm = document.getElementById("lbl-btn-export-nkm");
+    if (lblBtnExportNkm) lblBtnExportNkm.textContent = t.header.exportNkm;
+    if (btnExportNkm) btnExportNkm.title = t.header.exportNkm;
+
     const lblExportImg = document.getElementById("lbl-export-img");
     if (lblExportImg) lblExportImg.textContent = (t.header as any).exportImage || "Exportar Imagem";
     if (btnExportImg) btnExportImg.title = (t.header as any).exportImage || "Exportar Imagem";
@@ -1362,6 +1456,65 @@ document.addEventListener("DOMContentLoaded", () => {
     const lblBtnHelp = document.getElementById("lbl-btn-help");
     if (lblBtnHelp) lblBtnHelp.textContent = (t.header as any).help || "Guia & Exemplos";
     if (btnHelp) btnHelp.title = (t.header as any).helpTitle || "Guia de Conceitos e Exemplos (Chen ER)";
+
+    // Hamburger Menu
+    const mT = (t as any).menu;
+    if (mT) {
+      if (btnMenu) {
+        btnMenu.title = mT.buttonTitle;
+        btnMenu.setAttribute("aria-label", mT.buttonTitle);
+      }
+      const menuLblFile = document.getElementById("menu-lbl-file");
+      if (menuLblFile) menuLblFile.textContent = mT.fileSection;
+      const menuLblExport = document.getElementById("menu-lbl-export");
+      if (menuLblExport) menuLblExport.textContent = mT.exportSection;
+      const menuLblPref = document.getElementById("menu-lbl-preferences");
+      if (menuLblPref) menuLblPref.textContent = mT.preferencesSection;
+      const lblGridCol = document.getElementById("lbl-grid-color");
+      if (lblGridCol) lblGridCol.textContent = mT.gridColorLabel;
+      const btnGridSubtleEl = document.getElementById("btn-grid-subtle");
+      if (btnGridSubtleEl) btnGridSubtleEl.textContent = mT.gridPresetSubtle;
+      const btnGridDefEl = document.getElementById("btn-grid-default");
+      if (btnGridDefEl) btnGridDefEl.textContent = mT.gridPresetDefault;
+      const btnGridContrEl = document.getElementById("btn-grid-contrast");
+      if (btnGridContrEl) btnGridContrEl.textContent = mT.gridPresetContrast;
+      const btnGridResEl = document.getElementById("btn-grid-reset");
+      if (btnGridResEl) btnGridResEl.title = mT.gridReset;
+      const lblMenuExportSvg = document.getElementById("lbl-menu-export-svg");
+      if (lblMenuExportSvg) lblMenuExportSvg.textContent = t.header.exportSvg;
+      const lblMenuExportPng = document.getElementById("lbl-menu-export-png");
+      if (lblMenuExportPng) lblMenuExportPng.textContent = (t.header as any).exportPng || "Exportar PNG";
+      const lblBtnAbout = document.getElementById("lbl-btn-about");
+      if (lblBtnAbout) lblBtnAbout.textContent = mT.aboutBtn;
+      if (btnAbout) btnAbout.title = mT.aboutTitle;
+    }
+
+    // About Modal
+    const aT = (t as any).aboutModal;
+    if (aT) {
+      const aboutTitle = document.getElementById("about-modal-title");
+      if (aboutTitle) aboutTitle.textContent = aT.title;
+      const aboutSub = document.getElementById("about-modal-subtitle");
+      if (aboutSub) aboutSub.textContent = aT.subtitle;
+      const aboutVers = document.getElementById("about-version-tag");
+      if (aboutVers) aboutVers.textContent = aT.version;
+      const aboutDesc = document.getElementById("about-desc-text");
+      if (aboutDesc) aboutDesc.textContent = aT.description;
+      const f1 = document.getElementById("about-feature-1");
+      if (f1) f1.textContent = aT.feature1;
+      const f2 = document.getElementById("about-feature-2");
+      if (f2) f2.textContent = aT.feature2;
+      const f3 = document.getElementById("about-feature-3");
+      if (f3) f3.textContent = aT.feature3;
+      const f4 = document.getElementById("about-feature-4");
+      if (f4) f4.textContent = aT.feature4;
+      const aboutGh = document.getElementById("lbl-about-github");
+      if (aboutGh) aboutGh.textContent = aT.github;
+      const aboutLic = document.getElementById("lbl-about-license");
+      if (aboutLic) aboutLic.textContent = aT.license;
+      if (aboutBtnDone) aboutBtnDone.textContent = aT.close;
+      if (aboutBtnClose) aboutBtnClose.title = (t as any).help?.closeTitle || "Fechar (Esc)";
+    }
 
     // Help & Examples Drawer
     const lblHelpTitle = document.getElementById("lbl-help-title");
@@ -2059,14 +2212,15 @@ document.addEventListener("DOMContentLoaded", () => {
   }, { passive: false });
 
   // Copy code to clipboard
-  btnCopy.addEventListener("click", () => {
+  btnCopy?.addEventListener("click", () => {
     navigator.clipboard.writeText(editor.value).then(() => {
-      const originalText = btnCopy.textContent;
-      btnCopy.textContent = getTranslation().header.copied;
+      const lblBtnCopy = document.getElementById("lbl-btn-copy");
+      const originalText = lblBtnCopy ? lblBtnCopy.textContent : "Copiar Código";
+      if (lblBtnCopy) lblBtnCopy.textContent = getTranslation().header.copied;
       btnCopy.classList.add("btn-primary");
       
       setTimeout(() => {
-        btnCopy.textContent = originalText;
+        if (lblBtnCopy) lblBtnCopy.textContent = originalText;
         btnCopy.classList.remove("btn-primary");
       }, 1500);
     });
@@ -2085,6 +2239,10 @@ document.addEventListener("DOMContentLoaded", () => {
         const editorFileName = document.getElementById("editor-file-name");
         if (editorFileName) {
           editorFileName.textContent = file.name;
+        }
+        const headerFileName = document.getElementById("header-file-name");
+        if (headerFileName) {
+          headerFileName.textContent = file.name;
         }
       }
     };
@@ -2266,6 +2424,88 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  // Hamburger Menu toggle and actions
+  function toggleHamburgerMenu(show?: boolean) {
+    if (!hamburgerMenu) return;
+    const shouldShow = show !== undefined ? show : hamburgerMenu.classList.contains("hidden");
+    if (shouldShow) {
+      hamburgerMenu.classList.remove("hidden");
+      btnMenu?.setAttribute("aria-expanded", "true");
+    } else {
+      hamburgerMenu.classList.add("hidden");
+      btnMenu?.setAttribute("aria-expanded", "false");
+    }
+  }
+
+  btnMenu?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleHamburgerMenu();
+  });
+
+  // Close hamburger menu when clicking outside
+  document.addEventListener("click", (e) => {
+    if (hamburgerMenu && !hamburgerMenu.classList.contains("hidden")) {
+      const target = e.target as HTMLElement;
+      if (!target.closest("#hamburger-wrapper") && !target.closest("#about-modal")) {
+        toggleHamburgerMenu(false);
+      }
+    }
+  });
+
+  // Toggle Preferences Accordion
+  menuPreferencesToggle?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    menuPreferencesContent?.classList.toggle("hidden");
+    menuPreferencesToggle?.classList.toggle("collapsed");
+  });
+
+  // Close hamburger menu on action item clicks
+  const menuActionButtons = [
+    btnNew, btnOpenNkm, btnExportNkm, btnCopy, btnMenuExportSvg, btnMenuExportPng
+  ];
+  menuActionButtons.forEach((btn) => {
+    btn?.addEventListener("click", () => {
+      toggleHamburgerMenu(false);
+    });
+  });
+
+  // Menu image export buttons
+  btnMenuExportSvg?.addEventListener("click", () => {
+    btnExportSvg?.click();
+  });
+
+  btnMenuExportPng?.addEventListener("click", () => {
+    btnExportPng?.click();
+  });
+
+  // About Modal
+  function openAboutModal() {
+    toggleHamburgerMenu(false);
+    aboutModal?.classList.remove("hidden");
+  }
+
+  function closeAboutModal() {
+    aboutModal?.classList.add("hidden");
+  }
+
+  btnAbout?.addEventListener("click", () => {
+    openAboutModal();
+  });
+
+  aboutBtnClose?.addEventListener("click", () => {
+    closeAboutModal();
+  });
+
+  aboutBtnDone?.addEventListener("click", () => {
+    closeAboutModal();
+  });
+
+  aboutModal?.addEventListener("click", (e) => {
+    if (e.target === aboutModal) {
+      closeAboutModal();
+    }
+  });
+
   // Draggable Splitter Handle logic
   // Alignment logic for selected nodes
   function alignSelectedNodes(direction: "horizontal" | "vertical") {
@@ -2423,6 +2663,10 @@ document.addEventListener("DOMContentLoaded", () => {
       recordState();
       editor.value = minimalHeader;
       compileDiagram();
+      const editorFileName = document.getElementById("editor-file-name");
+      if (editorFileName) editorFileName.textContent = "diagrama.nkm";
+      const headerFileName = document.getElementById("header-file-name");
+      if (headerFileName) headerFileName.textContent = "diagrama.nkm";
     };
 
     if (isEmptyOrMinimal || skipConfirm) {
@@ -2626,8 +2870,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // Welcome Onboarding Modal
-  const STORAGE_KEY_SKIP_WELCOME = "neko_model_skip_welcome";
-
   function closeWelcomeModal() {
     if (!welcomeModal) return;
     if (welcomeChkDontShow?.checked) {
