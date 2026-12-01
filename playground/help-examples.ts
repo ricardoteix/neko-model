@@ -55,10 +55,12 @@ export const HELP_ITEMS: HelpItem[] = [
     code: {
       "pt-br": `chenER
 tema default
+notacao minmax
 layout_atributos manual
 `,
       en: `chenER
 theme default
+notation minmax
 attribute_layout manual
 `
     }
@@ -85,6 +87,7 @@ attribute_layout manual
     code: {
       "pt-br": `chenER
 tema default
+notacao minmax
 layout_atributos manual
 
 entidade Aluno {
@@ -94,6 +97,7 @@ entidade Aluno {
 }`,
       en: `chenER
 theme default
+notation minmax
 attribute_layout manual
 
 entity Student {
@@ -125,6 +129,7 @@ entity Student {
     code: {
       "pt-br": `chenER
 tema default
+notacao minmax
 layout_atributos manual
 
 entidade Pessoa {
@@ -137,6 +142,7 @@ entidade Pessoa {
 }`,
       en: `chenER
 theme default
+notation minmax
 attribute_layout manual
 
 entity Person {
@@ -171,6 +177,7 @@ entity Person {
     code: {
       "pt-br": `chenER
 tema default
+notacao minmax
 layout_atributos manual
 
 entidade Funcionario {
@@ -186,10 +193,11 @@ entidade_fraca Dependente {
 
 relacionamento_identificador Possui
 
-Funcionario -- Possui : 1
-Possui == Dependente : N`,
+Funcionario -- Possui : (1,1)
+Possui -- Dependente : (0,N)`,
       en: `chenER
 theme default
+notation minmax
 attribute_layout manual
 
 entity Employee {
@@ -205,8 +213,8 @@ weak_entity Dependent {
 
 identifying_relationship Has
 
-Employee -- Has : 1
-Has == Dependent : N`
+Employee -- Has : (1,1)
+Has -- Dependent : (0,N)`
     }
   },
   {
@@ -225,12 +233,13 @@ Has == Dependent : N`
       en: "Each instance of entity A is associated with at most one instance of entity B, and vice-versa. Classic example: a Citizen and their Passport."
     },
     notation: {
-      "pt-br": "Losango ◊ com cardinalidade : 1 em ambas as extremidades.",
-      en: "Diamond ◊ with : 1 cardinality on both ends."
+      "pt-br": "Losango ◊ com cardinalidades (1,1) e (0,1) nas conexões (notação min, max).",
+      en: "Diamond ◊ with (1,1) and (0,1) cardinalities on connections (min, max notation)."
     },
     code: {
       "pt-br": `chenER
 tema default
+notacao minmax
 layout_atributos manual
 
 entidade Cidadao {
@@ -246,10 +255,11 @@ entidade Passaporte {
 
 relacionamento Possui
 
-Cidadao -- Possui : 1
-Possui == Passaporte : 1`,
+Cidadao -- Possui : (1,1)
+Possui -- Passaporte : (0,1)`,
       en: `chenER
 theme default
+notation minmax
 attribute_layout manual
 
 entity Citizen {
@@ -265,8 +275,8 @@ entity Passport {
 
 relationship Has
 
-Citizen -- Has : 1
-Has == Passport : 1`
+Citizen -- Has : (1,1)
+Has -- Passport : (0,1)`
     }
   },
   {
@@ -285,12 +295,13 @@ Has == Passport : 1`
       en: "One instance of entity A associates with multiple instances of entity B, but each instance of B links to at most one instance of A. Example: a Department has multiple Employees."
     },
     notation: {
-      "pt-br": "Losango ◊ com rótulos : 1 e : N nas conexões.",
-      en: "Diamond ◊ with : 1 and : N labels on connections."
+      "pt-br": "Losango ◊ com rótulos (1,1) e (0,N) nas conexões (notação min, max).",
+      en: "Diamond ◊ with (1,1) and (0,N) labels on connections (min, max notation)."
     },
     code: {
       "pt-br": `chenER
 tema default
+notacao minmax
 layout_atributos manual
 
 entidade Departamento {
@@ -308,10 +319,11 @@ entidade Colaborador {
 
 relacionamento LotadoEm
 
-Departamento -- LotadoEm : 1
-LotadoEm == Colaborador : N`,
+Departamento -- LotadoEm : (1,1)
+LotadoEm -- Colaborador : (0,N)`,
       en: `chenER
 theme default
+notation minmax
 attribute_layout manual
 
 entity Department {
@@ -329,8 +341,8 @@ entity Employee {
 
 relationship AssignedTo
 
-Department -- AssignedTo : 1
-AssignedTo == Employee : N`
+Department -- AssignedTo : (1,1)
+AssignedTo -- Employee : (0,N)`
     }
   },
   {
@@ -349,12 +361,13 @@ AssignedTo == Employee : N`
       en: "An instance of A can associate with multiple instances of B, and vice-versa. Example: Students and Courses (a student takes many courses, and a course has many enrolled students)."
     },
     notation: {
-      "pt-br": "Losango ◊ com cardinalidades : N e : M nas extremidades.",
-      en: "Diamond ◊ with : N and : M cardinalities on both ends."
+      "pt-br": "Losango ◊ com cardinalidades (0,N) e (0,M) nas extremidades (notação min, max).",
+      en: "Diamond ◊ with (0,N) and (0,M) cardinalities on both ends (min, max notation)."
     },
     code: {
       "pt-br": `chenER
 tema default
+notacao minmax
 layout_atributos manual
 
 entidade Aluno {
@@ -370,10 +383,11 @@ entidade Disciplina {
 
 relacionamento Cursa
 
-Aluno -- Cursa : N
-Cursa -- Disciplina : M`,
+Aluno -- Cursa : (0,N)
+Cursa -- Disciplina : (0,M)`,
       en: `chenER
 theme default
+notation minmax
 attribute_layout manual
 
 entity Student {
@@ -389,8 +403,8 @@ entity Course {
 
 relationship EnrolledIn
 
-Student -- EnrolledIn : N
-EnrolledIn -- Course : M`
+Student -- EnrolledIn : (0,N)
+EnrolledIn -- Course : (0,M)`
     }
   },
   {
@@ -415,6 +429,7 @@ EnrolledIn -- Course : M`
     code: {
       "pt-br": `chenER
 tema default
+notacao minmax
 layout_atributos manual
 
 entidade Aluno {
@@ -433,10 +448,11 @@ relacionamento Cursa {
   frequencia
 }
 
-Aluno -- Cursa : N
-Cursa -- Disciplina : M`,
+Aluno -- Cursa : (0,N)
+Cursa -- Disciplina : (0,M)`,
       en: `chenER
 theme default
+notation minmax
 attribute_layout manual
 
 entity Student {
@@ -455,8 +471,8 @@ relationship EnrolledIn {
   attendance
 }
 
-Student -- EnrolledIn : N
-EnrolledIn -- Course : M`
+Student -- EnrolledIn : (0,N)
+EnrolledIn -- Course : (0,M)`
     }
   },
   {
@@ -467,20 +483,21 @@ EnrolledIn -- Course : M`
       en: "Participation Constraints"
     },
     title: {
-      "pt-br": "Participação Total (==) vs Parcial (--)",
-      en: "Total (==) vs Partial (--) Participation"
+      "pt-br": "Participação Obrigatória (1) vs Opcional (0)",
+      en: "Mandatory (1) vs Optional (0) Participation"
     },
     concept: {
-      "pt-br": "• Participação Total (Existência Obrigatória): Toda instância da entidade deve obrigatoriamente participar da relação. Notação: Linha dupla (==).\n• Participação Parcial (Opcional): Nem toda instância precisa participar. Notação: Linha simples (--).",
-      en: "• Total Participation (Mandatory Existence): Every entity instance must participate in the relationship. Notation: Double line (==).\n• Partial Participation (Optional): An entity instance can exist without participating. Notation: Single line (--)."
+      "pt-br": "• Participação Obrigatória / Total (mínimo 1): Toda instância da entidade participa ao menos uma vez (ex: todo Pedido pertence a (1,1) Cliente).\n• Participação Opcional / Parcial (mínimo 0): A entidade pode existir sem participar (ex: um Cliente pode realizar (0,N) Pedidos).\n(Você também pode alternar para Chen Clássico com linha dupla == nas Propriedades do Canvas.)",
+      en: "• Mandatory / Total Participation (minimum 1): Every instance participates at least once (e.g. every Order belongs to (1,1) Customer).\n• Optional / Partial Participation (minimum 0): An entity instance can exist without participating (e.g. a Customer may place (0,N) Orders).\n(You can also switch to Classic Chen double lines == in Canvas Properties.)"
     },
     notation: {
-      "pt-br": "Total: Linha dupla ==. Parcial: Linha simples --.",
-      en: "Total: Double line ==. Partial: Single line --."
+      "pt-br": "Mínimo 1 em (1,1)/(1,N): participação obrigatória. Mínimo 0 em (0,1)/(0,N): opcional (linhas simples --).",
+      en: "Minimum 1 in (1,1)/(1,N): mandatory participation. Minimum 0 in (0,1)/(0,N): optional (single lines --)."
     },
     code: {
       "pt-br": `chenER
 tema default
+notacao minmax
 layout_atributos manual
 
 entidade Cliente {
@@ -496,11 +513,12 @@ entidade Pedido {
 
 relacionamento Realiza
 
-%% Cliente pode existir sem pedidos (--), mas todo Pedido DEVE pertencer a um Cliente (==)
-Cliente -- Realiza : 1
-Realiza == Pedido : N`,
+%% Cliente realiza (0,N) Pedidos (opcional); todo Pedido pertence a (1,1) Cliente (obrigatório)
+Cliente -- Realiza : (1,1)
+Realiza -- Pedido : (0,N)`,
       en: `chenER
 theme default
+notation minmax
 attribute_layout manual
 
 entity Customer {
@@ -516,9 +534,9 @@ entity Order {
 
 relationship Places
 
-%% Customer can exist without orders (--), but every Order MUST belong to a Customer (==)
-Customer -- Places : 1
-Places == Order : N`
+%% Customer places (0,N) Orders (optional); every Order belongs to (1,1) Customer (mandatory)
+Customer -- Places : (1,1)
+Places -- Order : (0,N)`
     }
   },
   {
@@ -543,6 +561,7 @@ Places == Order : N`
     code: {
       "pt-br": `chenER
 tema default
+notacao minmax
 layout_atributos manual
 
 entidade Veiculo {
@@ -567,6 +586,7 @@ especializacao TipoVeiculo {
 }`,
       en: `chenER
 theme default
+notation minmax
 attribute_layout manual
 
 entity Vehicle {
@@ -613,6 +633,7 @@ specialization VehicleType {
     code: {
       "pt-br": `chenER
 tema default
+notacao minmax
 layout_atributos manual
 
 entidade Pessoa {
@@ -638,6 +659,7 @@ especializacao PapelUniversitario {
 }`,
       en: `chenER
 theme default
+notation minmax
 attribute_layout manual
 
 entity Person {
@@ -679,12 +701,13 @@ specialization AcademicRole {
       en: "Full miniworld of a retail store with multiple departments, employees with positions and multivalued degrees, and categorized products."
     },
     notation: {
-      "pt-br": "Diagrama Chen completo combinando entidades fortes, atributos chave, multivalorados e relações 1:N com atributos de ligação.",
-      en: "Complete Chen diagram combining regular entities, key and multivalued attributes, and 1:N relationships with link attributes."
+      "pt-br": "Diagrama conceitual completo em notação (min, max) combinando entidades fortes, atributos chave, multivalorados e relações (1,1)/(0,N) com atributos de ligação.",
+      en: "Complete conceptual diagram in (min, max) notation combining regular entities, key and multivalued attributes, and (1,1)/(0,N) relationships with link attributes."
     },
     code: {
       "pt-br": `chenER
 tema default
+notacao minmax
 layout_atributos manual
 
 entidade Departamento {
@@ -725,16 +748,17 @@ relacionamento Vende {
   quantidade
 }
 
-Pessoa == AtuaEm : N
-AtuaEm -- Departamento : 1
+Pessoa -- AtuaEm : (0,N)
+AtuaEm -- Departamento : (1,1)
 
-Produto == PertenceA : N
-PertenceA -- Categoria : 1
+Produto -- PertenceA : (0,N)
+PertenceA -- Categoria : (1,1)
 
-Departamento -- Vende : 1
-Vende == Produto : N`,
+Departamento -- Vende : (1,1)
+Vende -- Produto : (0,N)`,
       en: `chenER
 theme default
+notation minmax
 attribute_layout manual
 
 entity Department {
@@ -775,14 +799,14 @@ relationship Sells {
   quantity
 }
 
-Person == WorksIn : N
-WorksIn -- Department : 1
+Person -- WorksIn : (0,N)
+WorksIn -- Department : (1,1)
 
-Product == BelongsTo : N
-BelongsTo -- Category : 1
+Product -- BelongsTo : (0,N)
+BelongsTo -- Category : (1,1)
 
-Department -- Sells : 1
-Sells == Product : N`
+Department -- Sells : (1,1)
+Sells -- Product : (0,N)`
     }
   },
   {
@@ -801,12 +825,13 @@ Sells == Product : N`
       en: "Healthcare miniworld with Patients, Doctors, and Appointments with diagnosis and fee attributes."
     },
     notation: {
-      "pt-br": "Entidades ligadas por relacionamento N:M com atributos próprios da consulta.",
-      en: "Entities linked by N:M relationship with appointment-specific attributes."
+      "pt-br": "Entidades ligadas por relacionamento (0,N):(0,M) com atributos próprios da consulta.",
+      en: "Entities linked by a (0,N):(0,M) relationship with appointment-specific attributes."
     },
     code: {
       "pt-br": `chenER
 tema default
+notacao minmax
 layout_atributos manual
 
 entidade Paciente {
@@ -828,10 +853,11 @@ relacionamento Consulta {
   valor_consulta
 }
 
-Paciente -- Consulta : N
-Consulta -- Medico : M`,
+Paciente -- Consulta : (0,N)
+Consulta -- Medico : (0,M)`,
       en: `chenER
 theme default
+notation minmax
 attribute_layout manual
 
 entity Patient {
@@ -853,8 +879,8 @@ relationship Appointment {
   consultation_fee
 }
 
-Patient -- Appointment : N
-Appointment -- Doctor : M`
+Patient -- Appointment : (0,N)
+Appointment -- Doctor : (0,M)`
     }
   },
   {

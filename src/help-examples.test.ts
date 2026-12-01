@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   detectDiagramKind,
   parseDSL,
+  parseMinMaxCardinality,
   layoutDiagram,
   parseLogicalDSL,
   layoutLogicalDiagram,
@@ -34,6 +35,14 @@ describe("Help & Examples Catalog Validation", () => {
     } else {
       const ast = parseDSL(code);
       expect(ast).toBeDefined();
+      expect(ast.config.notation).toBe("minmax");
+      const relIds = new Set(ast.relationships.map((r) => r.id));
+      for (const conn of ast.connections) {
+        if (relIds.has(conn.from) || relIds.has(conn.to)) {
+          expect(conn.participation).toBe("partial");
+          expect(parseMinMaxCardinality(conn.cardinality)).not.toBeNull();
+        }
+      }
       const layout = layoutDiagram(ast);
       expect(layout).toBeDefined();
       if (id !== "blank-canvas") {
