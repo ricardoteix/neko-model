@@ -24,9 +24,13 @@
           <div id="hamburger-menu" class="hamburger-menu dropdown-menu hidden" role="menu">
             <!-- File Section -->
             <div class="menu-section-header" id="menu-lbl-file">Arquivo</div>
-            <button id="btn-new" class="dropdown-item menu-action-btn" title="Novo Diagrama (Em branco)">
-              <span class="menu-item-icon">📄</span>
-              <span id="lbl-btn-new" class="menu-item-label">Novo</span>
+            <button id="btn-new" class="dropdown-item menu-action-btn" title="Novo Diagrama Conceitual (Chen em branco)">
+              <span class="menu-item-icon">🔷</span>
+              <span id="lbl-btn-new" class="menu-item-label">Novo Conceitual</span>
+            </button>
+            <button id="btn-new-logical" class="dropdown-item menu-action-btn" title="Novo Diagrama Lógico (Relacional em branco)">
+              <span class="menu-item-icon">🗃️</span>
+              <span id="lbl-btn-new-logical" class="menu-item-label">Novo Lógico</span>
             </button>
             <button id="btn-open-nkm" class="dropdown-item menu-action-btn" title="Abrir arquivo .nkm">
               <span class="menu-item-icon">📂</span>
@@ -85,14 +89,24 @@
                 </select>
               </div>
 
-              <!-- Spacing -->
-              <div class="menu-pref-row">
+              <!-- Spacing (Conceptual) -->
+              <div class="menu-pref-row" id="pref-row-spacing">
                 <label for="spacing-select" id="lbl-spacing-select">Espaçamento:</label>
                 <select id="spacing-select" class="menu-select">
                   <option value="manual" id="opt-spacing-manual" selected>Manual (Padrão)</option>
                   <option value="default" id="opt-spacing-default">Dinâmico</option>
                   <option value="zigzag" id="opt-spacing-zigzag">Zigue-zague Alternado</option>
                   <option value="classic" id="opt-spacing-classic">Clássico (Legado)</option>
+                </select>
+              </div>
+
+              <!-- Logical Notation -->
+              <div class="menu-pref-row" id="pref-row-logical-notation">
+                <label for="logical-notation-select" id="lbl-logical-notation">Notação Lógica:</label>
+                <select id="logical-notation-select" class="menu-select">
+                  <option value="both" id="opt-notation-both" selected>Ambos (Pé-de-Galinha + (0,n))</option>
+                  <option value="crowsfoot" id="opt-notation-crowsfoot">Pé-de-Galinha (Crow's Foot)</option>
+                  <option value="numeric" id="opt-notation-numeric">Numérica (1,1) / (0,n)</option>
                 </select>
               </div>
 
@@ -140,6 +154,11 @@
         <div class="file-status-indicator" id="file-status-indicator" title="Arquivo em edição">
           <span class="file-name-tag" id="header-file-name">diagrama.nkm</span>
         </div>
+
+        <span class="mode-badge mode-conceptual" id="diagram-mode-badge" title="Modo do diagrama atual">
+          <span id="diagram-mode-icon">🔷</span>
+          <span id="diagram-mode-label">Conceitual</span>
+        </span>
       </div>
 
       <div class="controls-section">
@@ -183,6 +202,7 @@
 
       <div class="help-categories" id="help-categories-bar">
         <button class="help-cat-chip active" data-cat="all" id="cat-chip-all">Todos</button>
+        <button class="help-cat-chip" data-cat="logical" id="cat-chip-logical">Modelo Lógico</button>
         <button class="help-cat-chip" data-cat="entities" id="cat-chip-entities">Entidades & Atributos</button>
         <button class="help-cat-chip" data-cat="relationships" id="cat-chip-relationships">Relacionamentos</button>
         <button class="help-cat-chip" data-cat="participation" id="cat-chip-participation">Participação</button>
@@ -212,21 +232,25 @@
             <span class="tool-label" id="tool-lbl-pan">Mover</span>
           </button>
           <div class="tool-divider"></div>
-          <button class="tool-btn" id="tool-btn-entity" data-tool="entity" title="Adicionar Entidade">
+          <button class="tool-btn conceptual-tool" id="tool-btn-entity" data-tool="entity" title="Adicionar Entidade">
             <span class="tool-icon">⬡</span>
             <span class="tool-label" id="tool-lbl-entity">Entidade</span>
           </button>
-          <button class="tool-btn" id="tool-btn-relationship" data-tool="relationship" title="Adicionar Relacionamento">
+          <button class="tool-btn conceptual-tool" id="tool-btn-relationship" data-tool="relationship" title="Adicionar Relacionamento">
             <span class="tool-icon">♢</span>
             <span class="tool-label" id="tool-lbl-relationship">Relac.</span>
           </button>
-          <button class="tool-btn" id="tool-btn-specialization" data-tool="specialization" title="Adicionar Especialização">
+          <button class="tool-btn conceptual-tool" id="tool-btn-specialization" data-tool="specialization" title="Adicionar Especialização">
             <span class="tool-icon">◯</span>
             <span class="tool-label" id="tool-lbl-specialization">Espec.</span>
           </button>
-          <button class="tool-btn" id="tool-btn-attribute" data-tool="attribute" title="Adicionar Atributo">
+          <button class="tool-btn conceptual-tool" id="tool-btn-attribute" data-tool="attribute" title="Adicionar Atributo">
             <span class="tool-icon">⚬</span>
             <span class="tool-label" id="tool-lbl-attribute">Atributo</span>
+          </button>
+          <button class="tool-btn logical-tool hidden" id="tool-btn-table" data-tool="table" title="Adicionar Tabela">
+            <span class="tool-icon">⊞</span>
+            <span class="tool-label" id="tool-lbl-table">Tabela</span>
           </button>
         </div>
         <div class="toolbox-footer">
@@ -342,31 +366,38 @@
         </div>
         <div class="welcome-cards-grid">
           <button class="welcome-card" id="welcome-card-blank">
-            <div class="welcome-card-icon">📄</div>
+            <div class="welcome-card-icon">🔷</div>
             <div class="welcome-card-info">
-              <h4 id="welcome-card-blank-title">Em Branco</h4>
-              <p id="welcome-card-blank-desc">Comece do zero com o canvas limpo e pronto para desenhar</p>
+              <h4 id="welcome-card-blank-title">Conceitual em Branco</h4>
+              <p id="welcome-card-blank-desc">Canvas limpo em Notação Chen para modelar do zero</p>
             </div>
           </button>
-          <button class="welcome-card" id="welcome-card-entity">
-            <div class="welcome-card-icon">🎯</div>
+          <button class="welcome-card" id="welcome-card-logical-blank">
+            <div class="welcome-card-icon">🗃️</div>
             <div class="welcome-card-info">
-              <h4 id="welcome-card-entity-title">Entidade Básica</h4>
-              <p id="welcome-card-entity-desc">1 entidade simples com chave primária e atributos básicos</p>
+              <h4 id="welcome-card-logical-blank-title">Lógico em Branco</h4>
+              <p id="welcome-card-logical-blank-desc">Canvas limpo de Modelo Relacional com tabelas, PK e FK</p>
             </div>
           </button>
           <button class="welcome-card" id="welcome-card-rel">
             <div class="welcome-card-icon">🔗</div>
             <div class="welcome-card-info">
-              <h4 id="welcome-card-rel-title">Relacionamento (1:N)</h4>
+              <h4 id="welcome-card-rel-title">Conceitual (Exemplo)</h4>
               <p id="welcome-card-rel-desc">2 entidades conectadas por uma relação 1:N com cardinalidade</p>
             </div>
           </button>
-          <button class="welcome-card welcome-card-more" id="welcome-card-more">
+          <button class="welcome-card" id="welcome-card-logical-example">
+            <div class="welcome-card-icon">📊</div>
+            <div class="welcome-card-info">
+              <h4 id="welcome-card-logical-example-title">Lógico (Exemplo 1:N)</h4>
+              <p id="welcome-card-logical-example-desc">Tabelas Cliente e Pedido com colunas tipadas e FK</p>
+            </div>
+          </button>
+          <button class="welcome-card welcome-card-more welcome-card-full" id="welcome-card-more">
             <div class="welcome-card-icon">📚</div>
             <div class="welcome-card-info">
               <h4 id="welcome-card-more-title">Mais Exemplos & Conceitos</h4>
-              <p id="welcome-card-more-desc">Explore o catálogo completo de notação Chen e minimundos</p>
+              <p id="welcome-card-more-desc">Explore o catálogo completo de notação Chen, Lógico e minimundos</p>
             </div>
           </button>
         </div>

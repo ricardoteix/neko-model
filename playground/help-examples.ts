@@ -4,11 +4,12 @@ export type HelpCategory =
   | "relationships"
   | "participation"
   | "specialization"
-  | "miniworlds";
+  | "miniworlds"
+  | "logical";
 
 export interface HelpItem {
   id: string;
-  category: "entities" | "relationships" | "participation" | "specialization" | "miniworlds";
+  category: "entities" | "relationships" | "participation" | "specialization" | "miniworlds" | "logical";
   badge: {
     "pt-br": string;
     en: string;
@@ -854,6 +855,166 @@ relationship Appointment {
 
 Patient -- Appointment : N
 Appointment -- Doctor : M`
+    }
+  },
+  {
+    id: "logical-blank",
+    category: "logical",
+    badge: {
+      "pt-br": "Lógico em Branco",
+      en: "Blank Logical"
+    },
+    title: {
+      "pt-br": "Diagrama Lógico em Branco",
+      en: "Blank Logical Diagram"
+    },
+    concept: {
+      "pt-br": "Inicia um Modelo Lógico Relacional limpo, pronto para criar tabelas, colunas tipadas, chaves PK/FK e relacionamentos.",
+      en: "Starts a clean Relational Logical Model ready to add tables, typed columns, PK/FK constraints, and relationships."
+    },
+    notation: {
+      "pt-br": "Cabeçalho modeloLogico com notação dupla (Pé-de-Galinha + (min,max)).",
+      en: "logicalER header with dual notation (Crow's Foot + (min,max))."
+    },
+    code: {
+      "pt-br": `modeloLogico
+tema default
+notacao both
+`,
+      en: `logicalER
+theme default
+notation both
+`
+    }
+  },
+  {
+    id: "logical-1n-orders",
+    category: "logical",
+    badge: {
+      "pt-br": "Lógico 1:N",
+      en: "Logical 1:N"
+    },
+    title: {
+      "pt-br": "Modelo Lógico: Cliente e Pedido (1:N)",
+      en: "Logical Model: Customer & Order (1:N)"
+    },
+    concept: {
+      "pt-br": "Exemplo clássico de relacionamento 1:N no modelo relacional: a chave primária de Cliente migra como chave estrangeira (FK) na tabela Pedido.",
+      en: "Classic 1:N relational model: Customer's primary key migrates as a foreign key (FK) inside the Order table."
+    },
+    notation: {
+      "pt-br": "Tabelas com badges PK/FK/NN/UQ conectadas por ||..o{ (não-identificador 1 para 0..N).",
+      en: "Tables with PK/FK/NN/UQ badges connected via ||..o{ (non-identifying 1 to 0..N)."
+    },
+    code: {
+      "pt-br": `modeloLogico
+tema default
+notacao both
+
+tabela Cliente [pos: 200, 220] {
+  id_cliente: int [pk, not null]
+  nome: varchar(100) [not null]
+  email: varchar(150) [unique]
+}
+
+tabela Pedido [pos: 600, 220] {
+  id_pedido: int [pk, not null]
+  id_cliente: int [fk, not null]
+  data_pedido: date [not null]
+  valor_total: decimal(10,2)
+}
+
+Cliente ||..o{ Pedido : "realiza"`,
+      en: `logicalER
+theme default
+notation both
+
+table Customer [pos: 200, 220] {
+  customer_id: int [pk, not null]
+  name: varchar(100) [not null]
+  email: varchar(150) [unique]
+}
+
+table Order [pos: 600, 220] {
+  order_id: int [pk, not null]
+  customer_id: int [fk, not null]
+  order_date: date [not null]
+  total_amount: decimal(10,2)
+}
+
+Customer ||..o{ Order : "places"`
+    }
+  },
+  {
+    id: "logical-nm-ecommerce",
+    category: "logical",
+    badge: {
+      "pt-br": "Lógico N:M",
+      en: "Logical N:M"
+    },
+    title: {
+      "pt-br": "Modelo Lógico: Tabela Associativa (N:M)",
+      en: "Logical Model: Associative Table (N:M)"
+    },
+    concept: {
+      "pt-br": "No modelo relacional, relacionamentos N:M viram uma tabela associativa (ItemPedido) com chave primária composta formada pelas duas chaves estrangeiras (PK + FK).",
+      en: "In relational databases, N:M relationships become an associative table (OrderItem) with a composite primary key composed of both foreign keys (PK + FK)."
+    },
+    notation: {
+      "pt-br": "Relações identificadoras (linha sólida --) apontando para colunas [pk, fk] na tabela associativa.",
+      en: "Identifying relationships (solid line --) pointing to [pk, fk] columns in the associative table."
+    },
+    code: {
+      "pt-br": `modeloLogico
+tema default
+notacao both
+
+tabela Pedido [pos: 180, 220] {
+  id_pedido: int [pk, not null]
+  data_pedido: date [not null]
+  status: varchar(30) [not null]
+}
+
+tabela ItemPedido [pos: 540, 220] {
+  id_pedido: int [pk, fk, not null]
+  id_produto: int [pk, fk, not null]
+  quantidade: int [not null]
+  preco_unit: decimal(10,2) [not null]
+}
+
+tabela Produto [pos: 900, 220] {
+  id_produto: int [pk, not null]
+  nome: varchar(120) [not null]
+  estoque: int [not null]
+}
+
+Pedido ||--|{ ItemPedido : "contem"
+Produto ||--o{ ItemPedido : "referencia"`,
+      en: `logicalER
+theme default
+notation both
+
+table Order [pos: 180, 220] {
+  order_id: int [pk, not null]
+  order_date: date [not null]
+  status: varchar(30) [not null]
+}
+
+table OrderItem [pos: 540, 220] {
+  order_id: int [pk, fk, not null]
+  product_id: int [pk, fk, not null]
+  quantity: int [not null]
+  unit_price: decimal(10,2) [not null]
+}
+
+table Product [pos: 900, 220] {
+  product_id: int [pk, not null]
+  name: varchar(120) [not null]
+  stock: int [not null]
+}
+
+Order ||--|{ OrderItem : "contains"
+Product ||--o{ OrderItem : "referenced by"`
     }
   }
 ];

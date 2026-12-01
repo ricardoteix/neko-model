@@ -3,9 +3,11 @@ import { tags as t } from "@lezer/highlight";
 import { EditorView } from "@codemirror/view";
 import { Extension } from "@codemirror/state";
 
-// Keywords for Chen ER / Neko Model DSL (English & Portuguese)
+// Keywords for Chen ER & Logical ER / Neko Model DSL (English & Portuguese)
 const ROOT_CONFIG_KEYWORDS = new Set([
-  "chenER", "theme", "tema", "layout", "attribute_layout", "layout_atributos"
+  "chenER", "logicalER", "modeloLogico", "logicoER",
+  "theme", "tema", "layout", "attribute_layout", "layout_atributos",
+  "notation", "notacao"
 ]);
 
 const DECLARATION_KEYWORDS = new Set([
@@ -13,7 +15,8 @@ const DECLARATION_KEYWORDS = new Set([
   "weak_entity", "entidade_fraca",
   "relationship", "relacionamento",
   "identifying_relationship", "relacionamento_identificador",
-  "specialization", "especializacao"
+  "specialization", "especializacao",
+  "table", "tabela"
 ]);
 
 const MODIFIER_KEYWORDS = new Set([
@@ -21,7 +24,8 @@ const MODIFIER_KEYWORDS = new Set([
   "weak_key", "chave_parcial",
   "multivalued", "multivalorado",
   "derived", "derivado",
-  "composite", "composto"
+  "composite", "composto",
+  "pk", "fk", "nn", "uq", "unique", "not", "null", "ref"
 ]);
 
 const VALUE_KEYWORDS = new Set([
@@ -29,8 +33,12 @@ const VALUE_KEYWORDS = new Set([
   "overlapping", "sobreposta",
   "total", "partial", "parcial",
   "manual", "dynamic", "dinamico", "zigzag", "classic", "classico",
-  "dark", "light", "default", "padrao",
-  "true", "false"
+  "crowsfoot", "numeric", "both",
+  "dark", "light", "default", "padrao", "forest", "neutral",
+  "true", "false",
+  "int", "integer", "bigint", "smallint", "varchar", "char", "text",
+  "decimal", "numeric", "float", "double", "boolean", "bool",
+  "date", "datetime", "timestamp", "time", "uuid", "json", "jsonb"
 ]);
 
 export const nekoLanguage = StreamLanguage.define({
@@ -45,8 +53,8 @@ export const nekoLanguage = StreamLanguage.define({
     // 1. Whitespace
     if (stream.eatSpace()) return null;
 
-    // 2. Comments: # or //
-    if (stream.match(/^#.*/) || stream.match(/^\/\/.*/)) {
+    // 2. Comments: #, //, or %%
+    if (stream.match(/^#.*/) || stream.match(/^\/\/.*/) || stream.match(/^%%.*/)) {
       return "lineComment";
     }
 
@@ -55,7 +63,18 @@ export const nekoLanguage = StreamLanguage.define({
       return "string";
     }
 
-    // 4. Bracket open/close
+    // 4. Crow's Foot & Link Connectors: ||--o{, }|..||, --, ==, .., ->
+    if (
+      stream.match(/^(\|\||\|o|o\||\}\||\|\{|\}o|o\{)\s*(--|\.\.)\s*(\|\||\|o|o\||\|\{|\}\||o\{|\}o)/) ||
+      stream.match(/^--/) ||
+      stream.match(/^==/) ||
+      stream.match(/^\.\./) ||
+      stream.match(/^->/)
+    ) {
+      return "operator";
+    }
+
+    // 5. Bracket open/close
     if (stream.eat("[")) {
       state.inBrackets = true;
       return "bracket";
@@ -66,11 +85,6 @@ export const nekoLanguage = StreamLanguage.define({
     }
     if (stream.match(/^[{}()]/)) {
       return "bracket";
-    }
-
-    // 5. Connectors / Links: -- or ==
-    if (stream.match(/^--/) || stream.match(/^==/)) {
-      return "operator";
     }
 
     // 6. Colons & Commas

@@ -17,8 +17,16 @@ export const translations = {
       canvasModeLabel: "Enquadramento:",
       canvasModeFree: "Livre 1:1 (Padrão)",
       canvasModeAutofit: "Auto-ajustar (Fit)",
-      newDiagram: "Novo",
-      newDiagramTitle: "Novo Diagrama (Em branco)",
+      logicalNotationLabel: "Notação Lógica:",
+      notationBoth: "Ambos (Pé-de-Galinha + (0,n))",
+      notationCrowsfoot: "Pé-de-Galinha (Crow's Foot)",
+      notationNumeric: "Numérica (1,1) / (0,n)",
+      modeConceptual: "Conceitual",
+      modeLogical: "Lógico",
+      newDiagram: "Novo Conceitual",
+      newDiagramTitle: "Novo Diagrama Conceitual (Chen em branco)",
+      newLogical: "Novo Lógico",
+      newLogicalTitle: "Novo Diagrama Lógico (Relacional em branco)",
       copyCode: "Copiar Código",
       copied: "Copiado!",
       openNkm: "Abrir .nkm",
@@ -44,6 +52,8 @@ export const translations = {
       specTitle: "Adicionar Especialização",
       attr: "Atributo",
       attrTitle: "Adicionar Atributo",
+      table: "Tabela",
+      tableTitle: "Adicionar Tabela",
     },
     editor: {
       title: "Código DSL",
@@ -105,17 +115,40 @@ export const translations = {
       dirDown: "Abaixo (▼)",
       dirUp: "Acima (▲)",
       compilationError: "Erro de Compilação",
+      tableName: "Nome da Tabela",
+      columns: "Colunas",
+      noColumns: "Nenhuma coluna",
+      addColumn: "+ Adicionar Coluna",
+      colNamePlaceholder: "nome_coluna",
+      colTypePlaceholder: "ex: varchar(100)",
+      deleteTable: "Excluir Tabela",
+      deleteRelation: "Excluir Relacionamento",
+      relationLabel: "Rótulo (opcional)",
+      relationLabelPlaceholder: "ex: realiza, pertence",
+      fromCardinality: "Cardinalidade Origem",
+      toCardinality: "Cardinalidade Destino",
+      relationType: "Tipo de Relacionamento",
+      relationIdentifying: "Identificador (linha sólida —)",
+      relationNonIdentifying: "Não-identificador (linha tracejada ╌)",
+      identifyingRelation: "Identificador (linha sólida)",
+      nonIdentifyingHint: "Identificador usa linha sólida (PK+FK); não-identificador usa linha tracejada (FK).",
+      tableStyle: "Estilo da Tabela",
+      fillColor: "Cabeçalho",
+      strokeColor: "Borda",
+      textColor: "Título",
+      resetStyle: "Resetar Cores",
     },
     help: {
       title: "Guia & Exemplos",
-      subtitle: "Aprenda a notação Chen e carregue modelos prontos",
-      searchPlaceholder: "Filtrar por conceito, atributo, relação...",
+      subtitle: "Aprenda notação Chen e Modelo Lógico com modelos prontos",
+      searchPlaceholder: "Filtrar por conceito, tabela, atributo, relação...",
       allCategories: "Todos",
       catEntities: "Entidades & Atributos",
       catRelationships: "Relacionamentos",
       catParticipation: "Participação",
       catSpecialization: "Especialização",
       catMiniworlds: "Minimundos",
+      catLogical: "Modelo Lógico",
       loadExample: "Carregar no Editor",
       copyCode: "Copiar Código",
       copied: "Copiado!",
@@ -132,15 +165,19 @@ export const translations = {
     },
     welcome: {
       title: "Bem-vindo ao Neko Model!",
-      subtitle: "Como você deseja iniciar sua modelagem conceitual?",
-      cardBlankTitle: "Em Branco",
-      cardBlankDesc: "Comece do zero com o canvas limpo e pronto para desenhar",
-      cardEntityTitle: "Entidade Básica",
-      cardEntityDesc: "1 entidade simples com chave primária e atributos básicos",
+      subtitle: "Escolha o tipo de diagrama para iniciar sua modelagem:",
+      cardBlankTitle: "Conceitual em Branco",
+      cardBlankDesc: "Canvas limpo em Notação Chen para modelar do zero",
+      cardEntityTitle: "Conceitual (Exemplo)",
+      cardEntityDesc: "Entidades conectadas por relacionamento 1:N em Chen",
+      cardLogicalBlankTitle: "Lógico em Branco",
+      cardLogicalBlankDesc: "Canvas limpo de Modelo Relacional com tabelas, PK e FK",
+      cardLogicalExampleTitle: "Lógico (Exemplo 1:N)",
+      cardLogicalExampleDesc: "Tabelas Cliente e Pedido com colunas tipadas e FK",
       cardRelTitle: "Relacionamento (1:N)",
       cardRelDesc: "2 entidades conectadas por uma relação 1:N com cardinalidade",
       cardMoreTitle: "Mais Exemplos & Conceitos",
-      cardMoreDesc: "Explore o catálogo completo de notação Chen e minimundos",
+      cardMoreDesc: "Explore o catálogo completo de notação Chen, Lógico e minimundos",
       dontShowAgain: "Não mostrar esta tela ao iniciar",
       startBtn: "Começar",
       closeTitle: "Fechar (Esc)",
@@ -188,8 +225,16 @@ export const translations = {
       canvasModeLabel: "Viewport Mode:",
       canvasModeFree: "Free 1:1 (Default)",
       canvasModeAutofit: "Auto-fit",
-      newDiagram: "New",
-      newDiagramTitle: "New Diagram (Blank Canvas)",
+      logicalNotationLabel: "Logical Notation:",
+      notationBoth: "Both (Crow's Foot + (0,n))",
+      notationCrowsfoot: "Crow's Foot",
+      notationNumeric: "Numeric (1,1) / (0,n)",
+      modeConceptual: "Conceptual",
+      modeLogical: "Logical",
+      newDiagram: "New Conceptual",
+      newDiagramTitle: "New Conceptual Diagram (Blank Chen Canvas)",
+      newLogical: "New Logical",
+      newLogicalTitle: "New Logical Diagram (Blank Relational Canvas)",
       copyCode: "Copy Code",
       copied: "Copied!",
       openNkm: "Open .nkm",
@@ -215,6 +260,8 @@ export const translations = {
       specTitle: "Add Specialization",
       attr: "Attr",
       attrTitle: "Add Attribute",
+      table: "Table",
+      tableTitle: "Add Table",
     },
     editor: {
       title: "DSL Source",
@@ -276,17 +323,40 @@ export const translations = {
       dirDown: "Down (▼)",
       dirUp: "Up (▲)",
       compilationError: "Compilation Error",
+      tableName: "Table Name",
+      columns: "Columns",
+      noColumns: "No columns",
+      addColumn: "+ Add Column",
+      colNamePlaceholder: "column_name",
+      colTypePlaceholder: "e.g. varchar(100)",
+      deleteTable: "Delete Table",
+      deleteRelation: "Delete Relationship",
+      relationLabel: "Label (optional)",
+      relationLabelPlaceholder: "e.g. places, belongs to",
+      fromCardinality: "Source Cardinality",
+      toCardinality: "Target Cardinality",
+      relationType: "Relationship Type",
+      relationIdentifying: "Identifying (solid line —)",
+      relationNonIdentifying: "Non-identifying (dashed line ╌)",
+      identifyingRelation: "Identifying (solid line)",
+      nonIdentifyingHint: "Identifying uses a solid line (PK+FK); non-identifying uses a dashed line (FK).",
+      tableStyle: "Table Style",
+      fillColor: "Header",
+      strokeColor: "Border",
+      textColor: "Title",
+      resetStyle: "Reset Colors",
     },
     help: {
       title: "Guide & Examples",
-      subtitle: "Learn Chen notation and load pre-built models",
-      searchPlaceholder: "Filter by concept, attribute, relationship...",
+      subtitle: "Learn Chen notation & Logical Modeling with ready-to-use models",
+      searchPlaceholder: "Filter by concept, table, attribute, relationship...",
       allCategories: "All",
       catEntities: "Entities & Attributes",
       catRelationships: "Relationships",
       catParticipation: "Participation",
       catSpecialization: "Specialization",
       catMiniworlds: "Miniworlds",
+      catLogical: "Logical Model",
       loadExample: "Load into Editor",
       copyCode: "Copy Code",
       copied: "Copied!",
@@ -303,15 +373,19 @@ export const translations = {
     },
     welcome: {
       title: "Welcome to Neko Model!",
-      subtitle: "How would you like to start your conceptual modeling?",
-      cardBlankTitle: "Blank Canvas",
-      cardBlankDesc: "Start from scratch with a clean canvas ready for modeling",
-      cardEntityTitle: "Basic Entity",
-      cardEntityDesc: "1 simple entity with primary key and basic attributes",
+      subtitle: "Choose a diagram type to start modeling:",
+      cardBlankTitle: "Blank Conceptual",
+      cardBlankDesc: "Clean Chen Notation canvas to model from scratch",
+      cardEntityTitle: "Conceptual (Example)",
+      cardEntityDesc: "Entities connected by a 1:N Chen relationship",
+      cardLogicalBlankTitle: "Blank Logical",
+      cardLogicalBlankDesc: "Clean Relational Model canvas with tables, PK, and FK",
+      cardLogicalExampleTitle: "Logical (1:N Example)",
+      cardLogicalExampleDesc: "Customer & Order tables with typed columns and FK",
       cardRelTitle: "Relationship (1:N)",
       cardRelDesc: "2 entities connected by a 1:N relationship with cardinality",
       cardMoreTitle: "More Examples & Concepts",
-      cardMoreDesc: "Browse the complete catalog of Chen notation and miniworlds",
+      cardMoreDesc: "Browse the complete catalog of Chen, Logical, and miniworlds",
       dontShowAgain: "Don't show this screen on startup",
       startBtn: "Get Started",
       closeTitle: "Close (Esc)",
@@ -353,6 +427,56 @@ layout_atributos manual
 export const MINIMAL_HEADER_EN = `chenER
 theme default
 attribute_layout manual
+`;
+
+export const MINIMAL_LOGICAL_PT = `modeloLogico
+tema default
+notacao both
+`;
+
+export const MINIMAL_LOGICAL_EN = `logicalER
+theme default
+notation both
+`;
+
+export const STARTER_LOGICAL_PT = `modeloLogico
+tema default
+notacao both
+
+tabela Cliente [pos: 200, 220] {
+  id_cliente: int [pk, not null]
+  nome: varchar(100) [not null]
+  email: varchar(150) [unique]
+}
+
+tabela Pedido [pos: 600, 220] {
+  id_pedido: int [pk, not null]
+  id_cliente: int [fk, not null]
+  data_pedido: date [not null]
+  valor_total: decimal(10,2)
+}
+
+Cliente ||..o{ Pedido : "realiza"
+`;
+
+export const STARTER_LOGICAL_EN = `logicalER
+theme default
+notation both
+
+table Customer [pos: 200, 220] {
+  customer_id: int [pk, not null]
+  name: varchar(100) [not null]
+  email: varchar(150) [unique]
+}
+
+table Order [pos: 600, 220] {
+  order_id: int [pk, not null]
+  customer_id: int [fk, not null]
+  order_date: date [not null]
+  total_amount: decimal(10,2)
+}
+
+Customer ||..o{ Order : "places"
 `;
 
 export const DEFAULT_DIAGRAM_PT = `chenER

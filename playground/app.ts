@@ -1,7 +1,33 @@
-import { render, parseDSL, stringifyAST, layoutDiagram } from "../src/index";
+import {
+  render,
+  parseDSL,
+  stringifyAST,
+  layoutDiagram,
+  detectDiagramKind,
+  parseLogicalDSL,
+  stringifyLogicalAST,
+  layoutLogicalDiagram,
+  DiagramKind,
+  LogicalAST,
+  LogicalNotation
+} from "../src/index";
 import { StyleOverride, Attribute } from "../src/types";
-import { initLanguage, getLanguage, setLanguage, getTranslation, DEFAULT_DIAGRAM_PT, DEFAULT_DIAGRAM_EN, MINIMAL_HEADER_PT, MINIMAL_HEADER_EN } from "./i18n";
+import {
+  initLanguage,
+  getLanguage,
+  setLanguage,
+  getTranslation,
+  DEFAULT_DIAGRAM_PT,
+  DEFAULT_DIAGRAM_EN,
+  MINIMAL_HEADER_PT,
+  MINIMAL_HEADER_EN,
+  MINIMAL_LOGICAL_PT,
+  MINIMAL_LOGICAL_EN,
+  STARTER_LOGICAL_PT,
+  STARTER_LOGICAL_EN
+} from "./i18n";
 import { HELP_ITEMS, HelpCategory, HelpItem } from "./help-examples";
+import { renderLogicalInspector } from "./logical-inspector";
 import { EditorView, basicSetup } from "codemirror";
 import { Compartment } from "@codemirror/state";
 import { getNekoEditorExtensions } from "./neko-lang";
@@ -12,6 +38,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const STORAGE_KEY_SPACING = "neko_model_spacing";
   const STORAGE_KEY_GRID_COLOR = "neko_model_grid_color";
   const STORAGE_KEY_CANVAS_MODE = "neko_model_canvas_mode";
+  const STORAGE_KEY_LOGICAL_NOTATION = "neko_model_logical_notation";
 
   const btnMenu = document.getElementById("btn-menu") as HTMLButtonElement;
   const hamburgerMenu = document.getElementById("hamburger-menu") as HTMLDivElement;
@@ -21,6 +48,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const menuPreferencesContent = document.getElementById("menu-preferences-content") as HTMLDivElement;
   const canvasModeSelect = document.getElementById("canvas-mode-select") as HTMLSelectElement;
   let canvasMode: "free" | "autofit" = (localStorage.getItem(STORAGE_KEY_CANVAS_MODE) as any) || "free";
+  const logicalNotationSelect = document.getElementById("logical-notation-select") as HTMLSelectElement;
+  let logicalNotation: LogicalNotation = (localStorage.getItem(STORAGE_KEY_LOGICAL_NOTATION) as LogicalNotation) || "both";
+  const prefRowSpacing = document.getElementById("pref-row-spacing") as HTMLDivElement;
+  const prefRowLogicalNotation = document.getElementById("pref-row-logical-notation") as HTMLDivElement;
+  const diagramModeBadge = document.getElementById("diagram-mode-badge") as HTMLSpanElement;
+  const diagramModeIcon = document.getElementById("diagram-mode-icon") as HTMLSpanElement;
+  const diagramModeLabel = document.getElementById("diagram-mode-label") as HTMLSpanElement;
 
   const inputGridColor = document.getElementById("input-grid-color") as HTMLInputElement;
   const btnGridSubtle = document.getElementById("btn-grid-subtle") as HTMLButtonElement;
@@ -42,6 +76,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const themeSelect = document.getElementById("theme-select") as HTMLSelectElement;
   const spacingSelect = document.getElementById("spacing-select") as HTMLSelectElement;
   const btnNew = document.getElementById("btn-new") as HTMLButtonElement;
+  const btnNewLogical = document.getElementById("btn-new-logical") as HTMLButtonElement;
   const btnCopy = document.getElementById("btn-copy") as HTMLButtonElement;
   const btnOpenNkm = document.getElementById("btn-open-nkm") as HTMLButtonElement;
   const inputOpenNkm = document.getElementById("input-open-nkm") as HTMLInputElement;
@@ -94,15 +129,21 @@ document.addEventListener("DOMContentLoaded", () => {
   const welcomeModalSubtitle = document.getElementById("welcome-modal-subtitle") as HTMLElement;
   const welcomeBtnClose = document.getElementById("welcome-btn-close") as HTMLButtonElement;
   const welcomeCardBlank = document.getElementById("welcome-card-blank") as HTMLButtonElement;
+  const welcomeCardLogicalBlank = document.getElementById("welcome-card-logical-blank") as HTMLButtonElement;
   const welcomeCardEntity = document.getElementById("welcome-card-entity") as HTMLButtonElement;
   const welcomeCardRel = document.getElementById("welcome-card-rel") as HTMLButtonElement;
+  const welcomeCardLogicalExample = document.getElementById("welcome-card-logical-example") as HTMLButtonElement;
   const welcomeCardMore = document.getElementById("welcome-card-more") as HTMLButtonElement;
   const welcomeCardBlankTitle = document.getElementById("welcome-card-blank-title") as HTMLElement;
   const welcomeCardBlankDesc = document.getElementById("welcome-card-blank-desc") as HTMLElement;
+  const welcomeCardLogicalBlankTitle = document.getElementById("welcome-card-logical-blank-title") as HTMLElement;
+  const welcomeCardLogicalBlankDesc = document.getElementById("welcome-card-logical-blank-desc") as HTMLElement;
   const welcomeCardEntityTitle = document.getElementById("welcome-card-entity-title") as HTMLElement;
   const welcomeCardEntityDesc = document.getElementById("welcome-card-entity-desc") as HTMLElement;
   const welcomeCardRelTitle = document.getElementById("welcome-card-rel-title") as HTMLElement;
   const welcomeCardRelDesc = document.getElementById("welcome-card-rel-desc") as HTMLElement;
+  const welcomeCardLogicalExampleTitle = document.getElementById("welcome-card-logical-example-title") as HTMLElement;
+  const welcomeCardLogicalExampleDesc = document.getElementById("welcome-card-logical-example-desc") as HTMLElement;
   const welcomeCardMoreTitle = document.getElementById("welcome-card-more-title") as HTMLElement;
   const welcomeCardMoreDesc = document.getElementById("welcome-card-more-desc") as HTMLElement;
   const welcomeChkDontShow = document.getElementById("welcome-chk-dont-show") as HTMLInputElement;
@@ -153,12 +194,57 @@ document.addEventListener("DOMContentLoaded", () => {
   const redoStack: string[] = [];
 
   // Visual Editor State
+  let diagramKind: DiagramKind = "conceptual";
   let activeTool = "select";
   let selectedId: string | null = null;
   let selectedType: string | null = null;
   const selectedIds = new Set<string>();
   let selectedEdge: { from: string; to: string } | null = null;
+  let selectedRelationId: string | null = null;
   let parsedAST: any = null;
+
+  function syncDiagramModeUI() {
+    const tHeader = getTranslation().header as any;
+    const isLogical = diagramKind === "logical";
+
+    if (diagramModeBadge) {
+      diagramModeBadge.classList.toggle("mode-conceptual", !isLogical);
+      diagramModeBadge.classList.toggle("mode-logical", isLogical);
+    }
+    if (diagramModeIcon) {
+      diagramModeIcon.textContent = isLogical ? "🗃️" : "🔷";
+    }
+    if (diagramModeLabel) {
+      diagramModeLabel.textContent = isLogical
+        ? tHeader.modeLogical || "Lógico"
+        : tHeader.modeConceptual || "Conceitual";
+    }
+
+    document.querySelectorAll(".conceptual-tool").forEach((el) => {
+      el.classList.toggle("hidden", isLogical);
+    });
+    document.querySelectorAll(".logical-tool").forEach((el) => {
+      el.classList.toggle("hidden", !isLogical);
+    });
+
+    if (prefRowSpacing) {
+      prefRowSpacing.classList.toggle("hidden", isLogical);
+    }
+    if (prefRowLogicalNotation) {
+      prefRowLogicalNotation.classList.toggle("hidden", !isLogical);
+    }
+
+    // Reset active tool to select if current tool is hidden in this mode
+    const invalidInLogical = isLogical && ["entity", "relationship", "specialization", "attribute"].includes(activeTool);
+    const invalidInConceptual = !isLogical && activeTool === "table";
+    if (invalidInLogical || invalidInConceptual) {
+      activeTool = "select";
+      document.querySelectorAll(".tool-btn").forEach((b) => b.classList.remove("active"));
+      document.querySelector('[data-tool="select"]')?.classList.add("active");
+      preview.style.cursor = "default";
+      preview.parentElement?.classList.remove("tool-pan");
+    }
+  }
 
   function findAttributeByNodeId(nodeId: string): { 
     attr: Attribute; 
@@ -397,11 +483,31 @@ document.addEventListener("DOMContentLoaded", () => {
     const attribute_layout = spacingSelect.value as any;
 
     try {
+      const detectedKind = detectDiagramKind(code);
+      if (detectedKind !== diagramKind) {
+        diagramKind = detectedKind;
+        selectedId = null;
+        selectedType = null;
+        selectedEdge = null;
+        selectedRelationId = null;
+        selectedIds.clear();
+      }
+      syncDiagramModeUI();
+
       // Parse AST to keep visual state in sync
-      parsedAST = parseDSL(code);
+      if (diagramKind === "logical") {
+        parsedAST = parseLogicalDSL(code);
+      } else {
+        parsedAST = parseDSL(code);
+      }
 
       // Render to SVG in interactive mode
-      const svg = render(code, { theme, attribute_layout, interactive: true });
+      const svg = render(code, {
+        theme,
+        attribute_layout,
+        notation: logicalNotation,
+        interactive: true
+      });
       
       // Update DOM
       preview.innerHTML = svg;
@@ -422,8 +528,8 @@ document.addEventListener("DOMContentLoaded", () => {
       // Add zoom state to newly rendered SVG
       applyTransform();
       
-      // Sync spacingSelect dropdown if specified in AST
-      if (parsedAST && parsedAST.config && parsedAST.config.attribute_layout) {
+      // Sync spacingSelect dropdown if specified in Conceptual AST
+      if (diagramKind === "conceptual" && parsedAST && parsedAST.config && parsedAST.config.attribute_layout) {
         spacingSelect.value = parsedAST.config.attribute_layout;
       }
 
@@ -474,12 +580,25 @@ document.addEventListener("DOMContentLoaded", () => {
       svgEl.setAttribute("viewBox", `0 0 ${cWidth} ${cHeight}`);
     } else {
       if (!parsedAST) return;
-      const attribute_layout = spacingSelect.value as any;
-      const graph = layoutDiagram(parsedAST, { layout: (parsedAST.config as any)?.layout || "default", attribute_layout });
-      const diagWidth = graph.width || 800;
-      const diagHeight = graph.height || 600;
-      const minX = graph.minX ?? 0;
-      const minY = graph.minY ?? 0;
+      let diagWidth = 800;
+      let diagHeight = 600;
+      let minX = 0;
+      let minY = 0;
+
+      if (diagramKind === "logical") {
+        const lGraph = layoutLogicalDiagram(parsedAST as LogicalAST);
+        diagWidth = lGraph.width || 800;
+        diagHeight = lGraph.height || 600;
+        minX = lGraph.minX ?? 0;
+        minY = lGraph.minY ?? 0;
+      } else {
+        const attribute_layout = spacingSelect.value as any;
+        const graph = layoutDiagram(parsedAST, { layout: (parsedAST.config as any)?.layout || "default", attribute_layout });
+        diagWidth = graph.width || 800;
+        diagHeight = graph.height || 600;
+        minX = graph.minX ?? 0;
+        minY = graph.minY ?? 0;
+      }
 
       if (diagWidth <= cWidth && diagHeight <= cHeight) {
         const ox = Math.round(minX - (cWidth - diagWidth) / 2);
@@ -494,6 +613,16 @@ document.addEventListener("DOMContentLoaded", () => {
   // Generate DSL from updated AST
   function serializeAndSync(skipInspectorUpdate = false) {
     if (!parsedAST) return;
+
+    if (diagramKind === "logical") {
+      const logicalAst = parsedAST as LogicalAST;
+      logicalAst.config.notation = logicalNotation;
+      const newCode = stringifyLogicalAST(logicalAst);
+      editor.value = newCode;
+      compileDiagram(skipInspectorUpdate);
+      return;
+    }
+
     const newCode = stringifyAST(parsedAST);
     
     // Maintain theme/layout configurations in DSL
@@ -606,6 +735,21 @@ document.addEventListener("DOMContentLoaded", () => {
       canvasMode = canvasModeSelect.value as "free" | "autofit";
       localStorage.setItem(STORAGE_KEY_CANVAS_MODE, canvasMode);
       updateCanvasViewport();
+    });
+  }
+
+  // Logical Notation Preference logic
+  if (logicalNotationSelect) {
+    logicalNotationSelect.value = logicalNotation;
+    logicalNotationSelect.addEventListener("change", () => {
+      logicalNotation = logicalNotationSelect.value as LogicalNotation;
+      localStorage.setItem(STORAGE_KEY_LOGICAL_NOTATION, logicalNotation);
+      if (diagramKind === "logical" && parsedAST) {
+        parsedAST.config.notation = logicalNotation;
+        serializeAndSync(true);
+      } else {
+        compileDiagram(true);
+      }
     });
   }
 
@@ -763,6 +907,28 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     if (e.key === "Delete" || e.key === "Backspace") {
+      if (diagramKind === "logical" && parsedAST) {
+        const logicalAst = parsedAST as LogicalAST;
+        if (selectedIds.size > 0) {
+          recordState();
+          selectedIds.forEach((id) => {
+            logicalAst.tables = logicalAst.tables.filter((tb) => tb.id !== id);
+            logicalAst.relations = logicalAst.relations.filter((r) => r.from !== id && r.to !== id);
+          });
+          clearSelection();
+          serializeAndSync();
+          e.preventDefault();
+          return;
+        } else if (selectedRelationId) {
+          recordState();
+          logicalAst.relations = logicalAst.relations.filter((r) => r.id !== selectedRelationId);
+          clearSelection();
+          serializeAndSync();
+          e.preventDefault();
+          return;
+        }
+      }
+
       if (selectedIds.size > 0) {
         recordState();
         selectedIds.forEach(id => {
@@ -809,6 +975,7 @@ document.addEventListener("DOMContentLoaded", () => {
     selectedId = null;
     selectedType = null;
     selectedEdge = null;
+    selectedRelationId = null;
     selectedIds.clear();
     updateVisualSelection();
     renderInspector();
@@ -828,6 +995,12 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     svgEl.querySelectorAll(".edge-group").forEach(g => {
+      if (diagramKind === "logical") {
+        const relId = g.getAttribute("data-id");
+        g.classList.toggle("selected", Boolean(selectedRelationId && relId === selectedRelationId));
+        return;
+      }
+
       const from = g.getAttribute("data-from");
       const to = g.getAttribute("data-to");
       if (selectedEdge && selectedEdge.from === from && selectedEdge.to === to) {
@@ -1018,7 +1191,30 @@ document.addEventListener("DOMContentLoaded", () => {
         const finalX = snapVal(pt.x);
         const finalY = snapVal(pt.y);
         
-        if (activeTool === "entity") {
+        if (activeTool === "table" && diagramKind === "logical") {
+          const isPt = getLanguage() === "pt-br";
+          const newTableId = `${isPt ? "Tabela" : "Table"}_${uniqueNum}`;
+          (parsedAST as LogicalAST).tables.push({
+            id: newTableId,
+            columns: [
+              {
+                name: "id",
+                dataType: "int",
+                isPk: true,
+                isFk: false,
+                isNotNull: true,
+                isUnique: false
+              }
+            ],
+            pos: { x: finalX, y: finalY },
+            style: null
+          });
+          selectedIds.clear();
+          selectedIds.add(newTableId);
+          selectedId = newTableId;
+          selectedType = "table";
+          selectedRelationId = null;
+        } else if (activeTool === "entity") {
           parsedAST.entities.push({
             id: `Entity_${uniqueNum}`,
             isWeak: false,
@@ -1140,13 +1336,17 @@ document.addEventListener("DOMContentLoaded", () => {
               if (selectedId === id) {
                 if (selectedIds.size > 0) {
                   selectedId = Array.from(selectedIds)[selectedIds.size - 1];
-                  const ent = parsedAST.entities.find((x: any) => x.id === selectedId);
-                  const rel = parsedAST.relationships.find((x: any) => x.id === selectedId);
-                  const spec = parsedAST.specializations.find((x: any) => x.id === selectedId);
-                  if (ent) selectedType = "entity";
-                  else if (rel) selectedType = "relationship";
-                  else if (spec) selectedType = "specialization";
-                  else selectedType = selectedId.includes("_attr_") ? "attribute" : null;
+                  if (diagramKind === "logical") {
+                    selectedType = "table";
+                  } else {
+                    const ent = parsedAST.entities.find((x: any) => x.id === selectedId);
+                    const rel = parsedAST.relationships.find((x: any) => x.id === selectedId);
+                    const spec = parsedAST.specializations.find((x: any) => x.id === selectedId);
+                    if (ent) selectedType = "entity";
+                    else if (rel) selectedType = "relationship";
+                    else if (spec) selectedType = "specialization";
+                    else selectedType = selectedId.includes("_attr_") ? "attribute" : null;
+                  }
                 } else {
                   selectedId = null;
                   selectedType = null;
@@ -1168,6 +1368,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
           }
           selectedEdge = null;
+          selectedRelationId = null;
           updateVisualSelection();
           renderInspector();
 
@@ -1183,38 +1384,59 @@ document.addEventListener("DOMContentLoaded", () => {
             currentDy = 0;
 
             draggedNodes = [];
-            const graph = layoutDiagram(parsedAST);
-            
-            // Collect satellite attributes attached to dragged parents for smooth real-time cascade
-            const satelliteIds = getDescendantAttributeIds(selectedIds);
-            const allNodesToDrag = new Set(selectedIds);
-            satelliteIds.forEach(satId => allNodesToDrag.add(satId));
-
-            allNodesToDrag.forEach(sId => {
-              const nodeEl = svgEl.querySelector(`.node-group[data-id="${sId}"]`) as SVGGElement;
-              const nodePos = graph.nodes.get(sId);
-              if (nodeEl && nodePos) {
-                let initialOffset: [number, number] | null = null;
-                if (nodePos.type === "attribute") {
-                  const attrInfo = findAttributeByNodeId(sId);
-                  if (attrInfo && attrInfo.attr.offset) {
-                    initialOffset = [attrInfo.attr.offset[0], attrInfo.attr.offset[1]];
-                  }
+            if (diagramKind === "logical") {
+              const lGraph = layoutLogicalDiagram(parsedAST as LogicalAST);
+              selectedIds.forEach((sId) => {
+                const nodeEl = svgEl.querySelector(`.node-group[data-id="${sId}"]`) as SVGGElement;
+                const tablePos = lGraph.tables.get(sId);
+                if (nodeEl && tablePos) {
+                  draggedNodes.push({
+                    id: sId,
+                    group: nodeEl,
+                    initialX: tablePos.x,
+                    initialY: tablePos.y,
+                    type: "table",
+                    initialOffset: null,
+                    isSatellite: false
+                  });
                 }
-                draggedNodes.push({
-                  id: sId,
-                  group: nodeEl,
-                  initialX: nodePos.x,
-                  initialY: nodePos.y,
-                  type: nodePos.type,
-                  parent: nodePos.parent,
-                  initialOffset,
-                  isSatellite: !selectedIds.has(sId)
-                });
-              }
-            });
+              });
+              multiDraggedLines = [];
+              multiDraggedTexts = [];
+            } else {
+              const graph = layoutDiagram(parsedAST);
+              
+              // Collect satellite attributes attached to dragged parents for smooth real-time cascade
+              const satelliteIds = getDescendantAttributeIds(selectedIds);
+              const allNodesToDrag = new Set(selectedIds);
+              satelliteIds.forEach(satId => allNodesToDrag.add(satId));
 
-            storeInitialConnectedLineCoordinatesForSelection(allNodesToDrag);
+              allNodesToDrag.forEach(sId => {
+                const nodeEl = svgEl.querySelector(`.node-group[data-id="${sId}"]`) as SVGGElement;
+                const nodePos = graph.nodes.get(sId);
+                if (nodeEl && nodePos) {
+                  let initialOffset: [number, number] | null = null;
+                  if (nodePos.type === "attribute") {
+                    const attrInfo = findAttributeByNodeId(sId);
+                    if (attrInfo && attrInfo.attr.offset) {
+                      initialOffset = [attrInfo.attr.offset[0], attrInfo.attr.offset[1]];
+                    }
+                  }
+                  draggedNodes.push({
+                    id: sId,
+                    group: nodeEl,
+                    initialX: nodePos.x,
+                    initialY: nodePos.y,
+                    type: nodePos.type,
+                    parent: nodePos.parent,
+                    initialOffset,
+                    isSatellite: !selectedIds.has(sId)
+                  });
+                }
+              });
+
+              storeInitialConnectedLineCoordinatesForSelection(allNodesToDrag);
+            }
           }
         } else if (activeTool === "attribute" && type !== "attribute" && type !== "specialization") {
           // Add attribute tool click on parent
@@ -1246,12 +1468,20 @@ document.addEventListener("DOMContentLoaded", () => {
       const edgeGroup = g as SVGGElement;
       const from = edgeGroup.getAttribute("data-from") || "";
       const to = edgeGroup.getAttribute("data-to") || "";
+      const relId = edgeGroup.getAttribute("data-id") || "";
 
       edgeGroup.addEventListener("mousedown", (e: MouseEvent) => {
         e.stopPropagation();
-        selectedEdge = { from, to };
+        selectedIds.clear();
         selectedId = null;
         selectedType = null;
+        if (diagramKind === "logical") {
+          selectedRelationId = relId;
+          selectedEdge = null;
+        } else {
+          selectedEdge = { from, to };
+          selectedRelationId = null;
+        }
         updateVisualSelection();
         renderInspector();
       });
@@ -1298,27 +1528,45 @@ document.addEventListener("DOMContentLoaded", () => {
       marqueeRectEl.setAttribute("height", height.toString());
 
       // Check intersections with node bounding boxes
-      const graph = layoutDiagram(parsedAST);
       const newSelected = new Set(marqueeInitialSelectedIds);
 
-      graph.nodes.forEach((node, id) => {
-        const nodeMinX = node.x - node.width / 2;
-        const nodeMaxX = node.x + node.width / 2;
-        const nodeMinY = node.y - node.height / 2;
-        const nodeMaxY = node.y + node.height / 2;
-
-        const intersects = !(nodeMaxX < minX || nodeMinX > minX + width || nodeMaxY < minY || nodeMinY > minY + height);
-        if (intersects) {
-          newSelected.add(id);
+      if (diagramKind === "logical") {
+        const lGraph = layoutLogicalDiagram(parsedAST as LogicalAST);
+        lGraph.tables.forEach((node, id) => {
+          const nodeMinX = node.x - node.width / 2;
+          const nodeMaxX = node.x + node.width / 2;
+          const nodeMinY = node.y - node.height / 2;
+          const nodeMaxY = node.y + node.height / 2;
+          const intersects = !(nodeMaxX < minX || nodeMinX > minX + width || nodeMaxY < minY || nodeMinY > minY + height);
+          if (intersects) newSelected.add(id);
+        });
+        selectedIds.clear();
+        newSelected.forEach(id => selectedIds.add(id));
+        if (selectedIds.size > 0 && (!selectedId || !selectedIds.has(selectedId))) {
+          selectedId = Array.from(selectedIds)[0];
+          selectedType = "table";
         }
-      });
+      } else {
+        const graph = layoutDiagram(parsedAST);
+        graph.nodes.forEach((node, id) => {
+          const nodeMinX = node.x - node.width / 2;
+          const nodeMaxX = node.x + node.width / 2;
+          const nodeMinY = node.y - node.height / 2;
+          const nodeMaxY = node.y + node.height / 2;
 
-      selectedIds.clear();
-      newSelected.forEach(id => selectedIds.add(id));
-      if (selectedIds.size > 0 && (!selectedId || !selectedIds.has(selectedId))) {
-        selectedId = Array.from(selectedIds)[0];
-        const n = graph.nodes.get(selectedId);
-        selectedType = n ? n.type : null;
+          const intersects = !(nodeMaxX < minX || nodeMinX > minX + width || nodeMaxY < minY || nodeMinY > minY + height);
+          if (intersects) {
+            newSelected.add(id);
+          }
+        });
+
+        selectedIds.clear();
+        newSelected.forEach(id => selectedIds.add(id));
+        if (selectedIds.size > 0 && (!selectedId || !selectedIds.has(selectedId))) {
+          selectedId = Array.from(selectedIds)[0];
+          const n = graph.nodes.get(selectedId);
+          selectedType = n ? n.type : null;
+        }
       }
       updateVisualSelection();
     }
@@ -1346,6 +1594,19 @@ document.addEventListener("DOMContentLoaded", () => {
       
       if (Math.abs(currentDx) > 1 || Math.abs(currentDy) > 1) {
         recordState();
+
+        if (diagramKind === "logical") {
+          const logicalAst = parsedAST as LogicalAST;
+          for (const dn of draggedNodes) {
+            const finalX = snapVal(dn.initialX + currentDx);
+            const finalY = snapVal(dn.initialY + currentDy);
+            const tbl = logicalAst.tables.find((tb) => tb.id === dn.id);
+            if (tbl) tbl.pos = { x: finalX, y: finalY };
+          }
+          serializeAndSync();
+          draggedNodes = [];
+          return;
+        }
         
         // Track moved parents to avoid double-offsetting child attributes
         const movedParentIds = new Set(draggedNodes.map(n => n.id));
@@ -1422,17 +1683,70 @@ document.addEventListener("DOMContentLoaded", () => {
         
         if (targetId && targetId !== linkSourceId) {
           recordState();
-          // Append connection link
-          parsedAST.connections.push({
-            from: linkSourceId,
-            to: targetId,
-            cardinality: null,
-            participation: "partial",
-            role: null,
-            labelOffset: null,
-            style: null
-          });
-          serializeAndSync();
+          if (diagramKind === "logical") {
+            const logicalAst = parsedAST as LogicalAST;
+            const sourceTable = logicalAst.tables.find((tb) => tb.id === linkSourceId);
+            const targetTable = logicalAst.tables.find((tb) => tb.id === targetId);
+
+            if (sourceTable && targetTable) {
+              // Automatically create FK column on target table based on source table's PK
+              const sourcePk = sourceTable.columns.find((c) => c.isPk);
+              const isPt = getLanguage() === "pt-br";
+              const sourceSlug = sourceTable.id.toLowerCase().replace(/\s+/g, "_");
+              const fkColName =
+                sourcePk && sourcePk.name.toLowerCase() !== "id"
+                  ? sourcePk.name
+                  : isPt
+                    ? `id_${sourceSlug}`
+                    : `${sourceSlug}_id`;
+              const fkColType = sourcePk?.dataType || "int";
+
+              const alreadyHasFk = targetTable.columns.some(
+                (c) => c.name.toLowerCase() === fkColName.toLowerCase()
+              );
+              if (!alreadyHasFk) {
+                targetTable.columns.push({
+                  name: fkColName,
+                  dataType: fkColType,
+                  isPk: false,
+                  isFk: true,
+                  isNotNull: false,
+                  isUnique: false,
+                  references: { table: sourceTable.id, column: sourcePk?.name }
+                });
+              }
+
+              const newRelId = `rel_${logicalAst.relations.length + 1}`;
+              logicalAst.relations.push({
+                id: newRelId,
+                from: linkSourceId,
+                to: targetId,
+                fromCard: "1",
+                toCard: "0..N",
+                identifying: false,
+                label: null,
+                style: null
+              });
+
+              selectedIds.clear();
+              selectedId = null;
+              selectedType = null;
+              selectedRelationId = newRelId;
+            }
+            serializeAndSync();
+          } else {
+            // Append connection link
+            parsedAST.connections.push({
+              from: linkSourceId,
+              to: targetId,
+              cardinality: null,
+              participation: "partial",
+              role: null,
+              labelOffset: null,
+              style: null
+            });
+            serializeAndSync();
+          }
         }
       }
     }
@@ -1483,8 +1797,21 @@ document.addEventListener("DOMContentLoaded", () => {
     if (optSpClassic) optSpClassic.textContent = t.header.spacingClassic;
 
     const lblBtnNew = document.getElementById("lbl-btn-new");
-    if (lblBtnNew) lblBtnNew.textContent = (t.header as any).newDiagram || "Novo";
-    if (btnNew) btnNew.title = (t.header as any).newDiagramTitle || "Novo Diagrama (Em branco)";
+    if (lblBtnNew) lblBtnNew.textContent = (t.header as any).newDiagram || "Novo Conceitual";
+    if (btnNew) btnNew.title = (t.header as any).newDiagramTitle || "Novo Diagrama Conceitual";
+
+    const lblBtnNewLogical = document.getElementById("lbl-btn-new-logical");
+    if (lblBtnNewLogical) lblBtnNewLogical.textContent = (t.header as any).newLogical || "Novo Lógico";
+    if (btnNewLogical) btnNewLogical.title = (t.header as any).newLogicalTitle || "Novo Diagrama Lógico";
+
+    const lblLogicalNotation = document.getElementById("lbl-logical-notation");
+    if (lblLogicalNotation) lblLogicalNotation.textContent = (t.header as any).logicalNotationLabel || "Notação Lógica:";
+    const optNotBoth = document.getElementById("opt-notation-both");
+    if (optNotBoth) optNotBoth.textContent = (t.header as any).notationBoth || "Ambos (Pé-de-Galinha + (0,n))";
+    const optNotCrows = document.getElementById("opt-notation-crowsfoot");
+    if (optNotCrows) optNotCrows.textContent = (t.header as any).notationCrowsfoot || "Pé-de-Galinha (Crow's Foot)";
+    const optNotNum = document.getElementById("opt-notation-numeric");
+    if (optNotNum) optNotNum.textContent = (t.header as any).notationNumeric || "Numérica (1,1) / (0,n)";
 
     const lblBtnCopy = document.getElementById("lbl-btn-copy");
     if (lblBtnCopy) lblBtnCopy.textContent = t.header.copyCode;
@@ -1593,6 +1920,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const catChipAll = document.getElementById("cat-chip-all");
     if (catChipAll) catChipAll.textContent = (t as any).help?.allCategories || "Todos";
+    const catChipLogical = document.getElementById("cat-chip-logical");
+    if (catChipLogical) catChipLogical.textContent = (t as any).help?.catLogical || "Modelo Lógico";
     const catChipEntities = document.getElementById("cat-chip-entities");
     if (catChipEntities) catChipEntities.textContent = (t as any).help?.catEntities || "Entidades & Atributos";
     const catChipRels = document.getElementById("cat-chip-relationships");
@@ -1620,10 +1949,14 @@ document.addEventListener("DOMContentLoaded", () => {
       if (welcomeBtnClose) welcomeBtnClose.title = wT.closeTitle;
       if (welcomeCardBlankTitle) welcomeCardBlankTitle.textContent = wT.cardBlankTitle;
       if (welcomeCardBlankDesc) welcomeCardBlankDesc.textContent = wT.cardBlankDesc;
+      if (welcomeCardLogicalBlankTitle) welcomeCardLogicalBlankTitle.textContent = wT.cardLogicalBlankTitle;
+      if (welcomeCardLogicalBlankDesc) welcomeCardLogicalBlankDesc.textContent = wT.cardLogicalBlankDesc;
       if (welcomeCardEntityTitle) welcomeCardEntityTitle.textContent = wT.cardEntityTitle;
       if (welcomeCardEntityDesc) welcomeCardEntityDesc.textContent = wT.cardEntityDesc;
-      if (welcomeCardRelTitle) welcomeCardRelTitle.textContent = wT.cardRelTitle;
+      if (welcomeCardRelTitle) welcomeCardRelTitle.textContent = wT.cardEntityTitle || wT.cardRelTitle;
       if (welcomeCardRelDesc) welcomeCardRelDesc.textContent = wT.cardRelDesc;
+      if (welcomeCardLogicalExampleTitle) welcomeCardLogicalExampleTitle.textContent = wT.cardLogicalExampleTitle;
+      if (welcomeCardLogicalExampleDesc) welcomeCardLogicalExampleDesc.textContent = wT.cardLogicalExampleDesc;
       if (welcomeCardMoreTitle) welcomeCardMoreTitle.textContent = wT.cardMoreTitle;
       if (welcomeCardMoreDesc) welcomeCardMoreDesc.textContent = wT.cardMoreDesc;
       if (welcomeLblDontShow) welcomeLblDontShow.textContent = wT.dontShowAgain;
@@ -1664,6 +1997,13 @@ document.addEventListener("DOMContentLoaded", () => {
     const toolLblAttr = document.getElementById("tool-lbl-attribute");
     if (toolLblAttr) toolLblAttr.textContent = t.toolbox.attr;
 
+    const toolBtnTable = document.getElementById("tool-btn-table");
+    if (toolBtnTable) toolBtnTable.title = (t.toolbox as any).tableTitle || "Adicionar Tabela";
+    const toolLblTable = document.getElementById("tool-lbl-table");
+    if (toolLblTable) toolLblTable.textContent = (t.toolbox as any).table || "Tabela";
+
+    syncDiagramModeUI();
+
     // Editor
     const editorTitle = document.getElementById("editor-title");
     if (editorTitle) editorTitle.textContent = t.editor.title;
@@ -1703,6 +2043,39 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderInspector() {
     inspectorContent.innerHTML = "";
     const t = getTranslation().inspector;
+
+    if (diagramKind === "logical" && parsedAST) {
+      renderLogicalInspector(
+        inspectorContent,
+        parsedAST as LogicalAST,
+        selectedType === "table" ? selectedId : null,
+        selectedRelationId,
+        {
+          getAST: () => parsedAST as LogicalAST,
+          recordState,
+          serializeAndSync,
+          onSelectTable: (tableId) => {
+            selectedIds.clear();
+            if (tableId) {
+              selectedIds.add(tableId);
+              selectedId = tableId;
+              selectedType = "table";
+            } else {
+              selectedId = null;
+              selectedType = null;
+            }
+            selectedRelationId = null;
+          },
+          onSelectRelation: (relId) => {
+            selectedIds.clear();
+            selectedId = null;
+            selectedType = null;
+            selectedRelationId = relId;
+          }
+        }
+      );
+      return;
+    }
 
     // A. Inspector for Nodes (Entity, Relationship, Specialization, Attribute)
     if (selectedId && selectedType) {
@@ -2391,14 +2764,14 @@ document.addEventListener("DOMContentLoaded", () => {
       const code = editor.value;
       const theme = themeSelect.value as any;
       const attribute_layout = spacingSelect.value as any;
-      const svgContent = render(code, { theme, attribute_layout });
+      const svgContent = render(code, { theme, attribute_layout, notation: logicalNotation });
       
       const blob = new Blob([svgContent], { type: "image/svg+xml;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       
       const link = document.createElement("a");
       link.href = url;
-      link.download = "chen-er-diagram.svg";
+      link.download = diagramKind === "logical" ? "logical-er-diagram.svg" : "chen-er-diagram.svg";
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -2415,7 +2788,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const code = editor.value;
       const theme = themeSelect.value as any;
       const attribute_layout = spacingSelect.value as any;
-      const svgContent = render(code, { theme, attribute_layout });
+      const svgContent = render(code, { theme, attribute_layout, notation: logicalNotation });
 
       const parser = new DOMParser();
       const doc = parser.parseFromString(svgContent, "image/svg+xml");
@@ -2528,7 +2901,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Close hamburger menu on action item clicks
   const menuActionButtons = [
-    btnNew, btnOpenNkm, btnExportNkm, btnCopy, btnMenuExportSvg, btnMenuExportPng
+    btnNew, btnNewLogical, btnOpenNkm, btnExportNkm, btnCopy, btnMenuExportSvg, btnMenuExportPng
   ];
   menuActionButtons.forEach((btn) => {
     btn?.addEventListener("click", () => {
@@ -2583,6 +2956,27 @@ document.addEventListener("DOMContentLoaded", () => {
     if (selectedIds.size < 2 || !parsedAST) return;
 
     recordState();
+
+    if (diagramKind === "logical") {
+      const logicalAst = parsedAST as LogicalAST;
+      const lGraph = layoutLogicalDiagram(logicalAst);
+      const selectedList = Array.from(selectedIds);
+      const refPos = lGraph.tables.get(selectedList[0]);
+      if (!refPos) return;
+      const alignValue = direction === "horizontal" ? refPos.y : refPos.x;
+
+      selectedList.forEach((id) => {
+        const curPos = lGraph.tables.get(id);
+        const tbl = logicalAst.tables.find((tb) => tb.id === id);
+        if (!curPos || !tbl) return;
+        if (!tbl.pos) tbl.pos = { x: curPos.x, y: curPos.y };
+        if (direction === "horizontal") tbl.pos.y = snapVal(alignValue);
+        else tbl.pos.x = snapVal(alignValue);
+      });
+
+      serializeAndSync();
+      return;
+    }
 
     const graph = layoutDiagram(parsedAST);
     const selectedList = Array.from(selectedIds);
@@ -2748,9 +3142,45 @@ document.addEventListener("DOMContentLoaded", () => {
     openConfirmReplaceModal(doReset);
   }
 
+  function openBlankLogicalDiagram() {
+    const lang = getLanguage();
+    const minimalLogical = lang === "pt-br" ? MINIMAL_LOGICAL_PT : MINIMAL_LOGICAL_EN;
+    const currentCode = editor.value.trim();
+    const isEmptyOrMinimal =
+      !currentCode ||
+      currentCode === MINIMAL_HEADER_PT.trim() ||
+      currentCode === MINIMAL_HEADER_EN.trim() ||
+      currentCode === MINIMAL_LOGICAL_PT.trim() ||
+      currentCode === MINIMAL_LOGICAL_EN.trim();
+    const skipConfirm = sessionStorage.getItem(SESSION_KEY_SKIP_CONFIRM) === "true";
+
+    const doReset = () => {
+      recordState();
+      editor.value = minimalLogical;
+      compileDiagram();
+      const editorFileName = document.getElementById("editor-file-name");
+      if (editorFileName) editorFileName.textContent = "modelo-logico.nkm";
+      const headerFileName = document.getElementById("header-file-name");
+      if (headerFileName) headerFileName.textContent = "modelo-logico.nkm";
+    };
+
+    if (isEmptyOrMinimal || skipConfirm) {
+      doReset();
+      return;
+    }
+
+    openConfirmReplaceModal(doReset);
+  }
+
   if (btnNew) {
     btnNew.addEventListener("click", () => {
       openBlankDiagram();
+    });
+  }
+
+  if (btnNewLogical) {
+    btnNewLogical.addEventListener("click", () => {
+      openBlankLogicalDiagram();
     });
   }
 
@@ -2960,6 +3390,20 @@ document.addEventListener("DOMContentLoaded", () => {
     welcomeCardBlank.addEventListener("click", () => {
       const lang = getLanguage();
       applyStarterTemplate(lang === "pt-br" ? MINIMAL_HEADER_PT : MINIMAL_HEADER_EN);
+    });
+  }
+
+  if (welcomeCardLogicalBlank) {
+    welcomeCardLogicalBlank.addEventListener("click", () => {
+      const lang = getLanguage();
+      applyStarterTemplate(lang === "pt-br" ? MINIMAL_LOGICAL_PT : MINIMAL_LOGICAL_EN);
+    });
+  }
+
+  if (welcomeCardLogicalExample) {
+    welcomeCardLogicalExample.addEventListener("click", () => {
+      const lang = getLanguage();
+      applyStarterTemplate(lang === "pt-br" ? STARTER_LOGICAL_PT : STARTER_LOGICAL_EN);
     });
   }
 
