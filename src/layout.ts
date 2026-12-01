@@ -1,4 +1,5 @@
 import dagre from "dagre";
+import { measureNoteBox } from "./note-renderer";
 import {
   ChenAST,
   PositionedGraph,
@@ -46,8 +47,13 @@ export class DagreRadialLayoutEngine implements LayoutEngine {
     }
 
     // Add Core Edges (Entities connected to Relationships, and Specialization connections)
+    // Skip connections involving Sticky Notes so Dagre doesn't distort ER ranks
+    const noteIdSet = new Set((ast.notes || []).map((n) => n.id));
     for (const conn of ast.connections) {
-      g.setEdge(conn.from, conn.to);
+      if (noteIdSet.has(conn.from) || noteIdSet.has(conn.to)) continue;
+      if (g.hasNode(conn.from) && g.hasNode(conn.to)) {
+        g.setEdge(conn.from, conn.to);
+      }
     }
 
     for (const spec of ast.specializations) {
@@ -822,6 +828,55 @@ export class DagreRadialLayoutEngine implements LayoutEngine {
       }
     }
 
+    // Place Sticky Notes (at manual pos or neatly beside the diagram)
+    if (ast.notes && ast.notes.length > 0) {
+      let autoNoteY = minY === Infinity ? 100 : minY + 40;
+      const autoNoteX = maxX === -Infinity ? 200 : maxX + 140;
+      for (const note of ast.notes) {
+        const box = measureNoteBox(note.text);
+        const x = note.pos ? note.pos.x : autoNoteX;
+        const y = note.pos ? note.pos.y : autoNoteY;
+        if (!note.pos) {
+          autoNoteY += box.height + 24;
+        }
+        nodes.set(note.id, {
+          id: note.id,
+          type: "note",
+          x,
+          y,
+          width: box.width,
+          height: box.height,
+          label: note.text,
+          noteText: note.text,
+          offset: null,
+          style: note.style || null
+        });
+        updateBounds(x, y, box.width, box.height);
+      }
+
+      // Add dotted annotation connections touching any Sticky Note
+      for (const conn of ast.connections) {
+        if (!noteIdSet.has(conn.from) && !noteIdSet.has(conn.to)) continue;
+        const fromNode = nodes.get(conn.from);
+        const toNode = nodes.get(conn.to);
+        if (fromNode && toNode) {
+          edges.push({
+            from: conn.from,
+            to: conn.to,
+            points: [
+              { x: fromNode.x, y: fromNode.y },
+              { x: toNode.x, y: toNode.y }
+            ],
+            cardinality: null,
+            participation: "partial",
+            role: conn.role || null,
+            labelOffset: conn.labelOffset || null,
+            style: conn.style || null
+          });
+        }
+      }
+    }
+
     // Normalize all coordinates so they fit snugly in a positive viewport
     const padding = 60;
     
@@ -829,7 +884,8 @@ export class DagreRadialLayoutEngine implements LayoutEngine {
       const ent = ast.entities.find(e => e.id === n.id);
       const rel = ast.relationships.find(r => r.id === n.id);
       const spec = ast.specializations.find(s => s.id === n.id);
-      if ((ent && ent.pos) || (rel && rel.pos) || (spec && spec.pos)) return true;
+      const note = (ast.notes || []).find(nt => nt.id === n.id);
+      if ((ent && ent.pos) || (rel && rel.pos) || (spec && spec.pos) || (note && note.pos)) return true;
       if (ent && ent.attributes.some(a => a.pos || (a.children && a.children.some(c => c.pos)))) return true;
       if (rel && rel.attributes.some(a => a.pos || (a.children && a.children.some(c => c.pos)))) return true;
       return false;

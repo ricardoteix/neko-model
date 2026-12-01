@@ -1,4 +1,5 @@
 import { ChenAST, Entity, Relationship, Specialization, Connection, Attribute, StyleOverride } from "./types";
+import { escapeNoteDSLText } from "./note-renderer";
 
 function stringifyBracketMetadata(
   offset: [number, number] | null,
@@ -127,6 +128,16 @@ export function stringifyAST(ast: ChenAST): string {
     
     decl += stringifyBracketMetadata(conn.labelOffset, conn.style, conn.dir || null, null);
     lines.push(decl);
+  }
+
+  // 6. Sticky Notes
+  if (ast.notes && ast.notes.length > 0) {
+    if (lines.length > 0 && lines[lines.length - 1] !== "") lines.push("");
+    for (const note of ast.notes) {
+      let decl = `note ${note.id} "${escapeNoteDSLText(note.text)}"`;
+      decl += stringifyBracketMetadata(null, note.style || null, null, note.pos || null);
+      lines.push(decl);
+    }
   }
 
   return lines.join("\n").trim() + "\n";

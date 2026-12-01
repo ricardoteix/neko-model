@@ -63,18 +63,26 @@ export interface DiagramConfig {
   [key: string]: any;
 }
 
+export interface DiagramNote {
+  id: string;
+  text: string;
+  pos?: { x: number; y: number } | null;
+  style?: StyleOverride | null;
+}
+
 export interface ChenAST {
   config: DiagramConfig;
   entities: Entity[];
   relationships: Relationship[];
   specializations: Specialization[];
   connections: Connection[];
+  notes?: DiagramNote[];
 }
 
 // Positioned layouts structure
 export interface PositionedNode {
   id: string;
-  type: "entity" | "weak_entity" | "relationship" | "identifying_relationship" | "specialization" | "attribute";
+  type: "entity" | "weak_entity" | "relationship" | "identifying_relationship" | "specialization" | "attribute" | "note";
   x: number;
   y: number;
   width: number;
@@ -88,6 +96,7 @@ export interface PositionedNode {
   attributeType?: "regular" | "key" | "weak_key" | "multivalued" | "derived";
   specializationType?: "disjoint" | "overlapping";
   participation?: "partial" | "total";
+  noteText?: string;
 }
 
 export interface PositionedEdge {

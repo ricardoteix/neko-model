@@ -1,4 +1,5 @@
 import { PositionedGraph, PositionedNode, PositionedEdge, RenderOptions, StyleOverride } from "./types";
+import { drawNoteSVG } from "./note-renderer";
 
 // Themes definitions
 const THEMES: Record<string, string> = {
@@ -191,6 +192,20 @@ const BASE_STYLES = `
     stroke-width: 1.5px;
     fill: none;
   }
+  .chen-note-link {
+    stroke: var(--chen-line);
+    stroke-width: 1.6px;
+    stroke-dasharray: 4 4;
+    stroke-linecap: round;
+    fill: none;
+    opacity: 0.78;
+  }
+  .chen-note-link-hit {
+    stroke: transparent;
+    stroke-width: 14px;
+    cursor: pointer;
+    fill: none;
+  }
   .chen-line-text {
     fill: var(--chen-line-text);
     font-size: 11px;
@@ -222,7 +237,8 @@ const BASE_STYLES = `
   .node-group.interactive.selected .chen-attribute,
   .node-group.interactive.selected .chen-attribute-key,
   .node-group.interactive.selected .chen-attribute-double-outer,
-  .node-group.interactive.selected .chen-attribute-dashed-ellipse {
+  .node-group.interactive.selected .chen-attribute-dashed-ellipse,
+  .node-group.interactive.selected .diagram-note-body {
     stroke: #FF5A43 !important;
     stroke-width: 3px !important;
   }
@@ -399,6 +415,20 @@ function drawNode(node: PositionedNode, interactive: boolean = false): string {
     ${ports}  </g>\n`;
       }
 
+    case "note":
+      return drawNoteSVG(
+        {
+          id: node.id,
+          x: node.x,
+          y: node.y,
+          width: node.width,
+          height: node.height,
+          text: node.noteText ?? node.label,
+          style: node.style
+        },
+        interactive
+      );
+
     default:
       return "";
   }
@@ -407,6 +437,15 @@ function drawNode(node: PositionedNode, interactive: boolean = false): string {
 function drawEdge(edge: PositionedEdge, nodes: Map<string, PositionedNode>): string {
   const p1 = edge.points[0];
   const p2 = edge.points[edge.points.length - 1];
+  const fromNode = nodes.get(edge.from);
+  const toNode = nodes.get(edge.to);
+
+  if (fromNode?.type === "note" || toNode?.type === "note") {
+    return `  <g class="edge-group note-edge" data-from="${edge.from}" data-to="${edge.to}">
+    <line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" class="chen-note-link-hit" />
+    <line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" class="chen-note-link" />
+  </g>\n`;
+  }
   
   const isDouble = edge.participation === "total";
   
@@ -416,7 +455,6 @@ function drawEdge(edge: PositionedEdge, nodes: Map<string, PositionedNode>): str
   }
 
   // Draw arrow markers for connections to specialization triangles
-  const toNode = nodes.get(edge.to);
   const isToSpec = toNode && toNode.type === "specialization";
   const markerAttr = isToSpec ? `marker-end="url(#chen-arrow)"` : "";
 

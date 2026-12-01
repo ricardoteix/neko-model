@@ -1,4 +1,5 @@
 import { StyleOverride } from "../types";
+import { escapeNoteDSLText } from "../note-renderer";
 import { LogicalAST, LogicalCardinality, LogicalColumn } from "./types";
 
 function formatId(id: string): string {
@@ -113,6 +114,25 @@ export function stringifyLogicalAST(ast: LogicalAST): string {
       const labelPart = rel.label ? ` : "${rel.label}"` : "";
 
       lines.push(`${fromStr} ${leftSym}${lineSym}${rightSym} ${toStr}${labelPart}`);
+    }
+  }
+
+  if (ast.notes && ast.notes.length > 0) {
+    if (lines[lines.length - 1] !== "") lines.push("");
+    for (const note of ast.notes) {
+      let line = `note ${formatId(note.id)} "${escapeNoteDSLText(note.text)}"`;
+      if (note.pos) {
+        line += ` [pos: ${Math.round(note.pos.x)}, ${Math.round(note.pos.y)}]`;
+      }
+      line += formatStyle(note.style);
+      lines.push(line);
+    }
+  }
+
+  if (ast.noteLinks && ast.noteLinks.length > 0) {
+    if (lines[lines.length - 1] !== "") lines.push("");
+    for (const link of ast.noteLinks) {
+      lines.push(`${formatId(link.from)} .. ${formatId(link.to)}`);
     }
   }
 

@@ -1,4 +1,4 @@
-import { StyleOverride } from "../types";
+import { DiagramNote, StyleOverride } from "../types";
 
 export type DiagramKind = "conceptual" | "logical";
 
@@ -42,11 +42,37 @@ export interface LogicalConfig {
   [key: string]: any;
 }
 
+export interface LogicalNoteLink {
+  id: string;
+  from: string;
+  to: string;
+}
+
 export interface LogicalAST {
   kind: "logical";
   config: LogicalConfig;
   tables: LogicalTable[];
   relations: LogicalRelation[];
+  notes?: DiagramNote[];
+  noteLinks?: LogicalNoteLink[];
+}
+
+export interface PositionedLogicalNoteLink {
+  id: string;
+  from: string;
+  to: string;
+  startPoint: { x: number; y: number };
+  endPoint: { x: number; y: number };
+}
+
+export interface PositionedLogicalNote {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  text: string;
+  style?: StyleOverride | null;
 }
 
 export interface PositionedLogicalTable {
@@ -84,6 +110,8 @@ export interface PositionedLogicalGraph {
   height: number;
   tables: Map<string, PositionedLogicalTable>;
   relations: PositionedLogicalRelation[];
+  notes?: Map<string, PositionedLogicalNote>;
+  noteLinks?: PositionedLogicalNoteLink[];
 }
 
 export interface LogicalRenderOptions {

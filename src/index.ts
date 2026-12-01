@@ -67,11 +67,25 @@ export { parseDSL } from "./parser";
 export { layoutDiagram } from "./layout";
 export { renderSVG } from "./renderer";
 export { stringifyAST } from "./serializer";
+export { DEFAULT_NOTE_FILL } from "./note-renderer";
 export * from "./types";
 
 // Logical ER exports
 export { parseLogicalDSL } from "./logical/parser";
 export { stringifyLogicalAST } from "./logical/serializer";
 export { layoutLogicalDiagram } from "./logical/layout";
-export { renderLogicalSVG } from "./logical/renderer";
+export { renderLogicalSVG, renderLogicalRelationInner } from "./logical/renderer";
+export { convertConceptualToLogical, inferSqlType } from "./logical/converter";
+export type {
+  SpecializationStrategy,
+  ConversionOptions,
+  ConversionSummary,
+  ConversionResult
+} from "./logical/converter";
+export { generateSQL } from "./logical/sql-generator";
+export type {
+  SqlDialect,
+  SqlOnDeleteAction,
+  SqlGenerateOptions
+} from "./logical/sql-generator";
 export * from "./logical/types";

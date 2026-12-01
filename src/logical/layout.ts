@@ -1,7 +1,10 @@
 import dagre from "dagre";
+import { measureNoteBox } from "../note-renderer";
 import {
   LogicalAST,
   PositionedLogicalGraph,
+  PositionedLogicalNote,
+  PositionedLogicalNoteLink,
   PositionedLogicalRelation,
   PositionedLogicalTable
 } from "./types";
@@ -103,7 +106,9 @@ export function layoutLogicalDiagram(ast: LogicalAST): PositionedLogicalGraph {
   dagre.layout(g);
 
   const tables = new Map<string, PositionedLogicalTable>();
-  const hasAnyManualPos = ast.tables.some((t) => Boolean(t.pos));
+  const notes = new Map<string, PositionedLogicalNote>();
+  const hasAnyManualPos =
+    ast.tables.some((t) => Boolean(t.pos)) || (ast.notes || []).some((n) => Boolean(n.pos));
 
   let minX = Infinity;
   let minY = Infinity;
@@ -134,6 +139,33 @@ export function layoutLogicalDiagram(ast: LogicalAST): PositionedLogicalGraph {
     });
   }
 
+  // Place Sticky Notes
+  if (ast.notes && ast.notes.length > 0) {
+    let autoY = minY === Infinity ? 120 : minY + 40;
+    const autoX = maxX === -Infinity ? 220 : maxX + 140;
+    for (const note of ast.notes) {
+      const box = measureNoteBox(note.text);
+      const x = note.pos ? note.pos.x : autoX;
+      const y = note.pos ? note.pos.y : autoY;
+      if (!note.pos) autoY += box.height + 24;
+
+      minX = Math.min(minX, x - box.width / 2);
+      minY = Math.min(minY, y - box.height / 2);
+      maxX = Math.max(maxX, x + box.width / 2);
+      maxY = Math.max(maxY, y + box.height / 2);
+
+      notes.set(note.id, {
+        id: note.id,
+        x,
+        y,
+        width: box.width,
+        height: box.height,
+        text: note.text,
+        style: note.style || null
+      });
+    }
+  }
+
   const padding = 70;
   const offsetX = hasAnyManualPos ? 0 : minX === Infinity ? 0 : -minX + padding;
   const offsetY = hasAnyManualPos ? 0 : minY === Infinity ? 0 : -minY + padding;
@@ -142,6 +174,10 @@ export function layoutLogicalDiagram(ast: LogicalAST): PositionedLogicalGraph {
     for (const t of tables.values()) {
       t.x += offsetX;
       t.y += offsetY;
+    }
+    for (const n of notes.values()) {
+      n.x += offsetX;
+      n.y += offsetY;
     }
   }
 
@@ -216,12 +252,46 @@ export function layoutLogicalDiagram(ast: LogicalAST): PositionedLogicalGraph {
     };
   });
 
+  // Compute border-to-border anchor points for dotted note annotation links
+  const noteLinks: PositionedLogicalNoteLink[] = [];
+  for (const link of ast.noteLinks || []) {
+    const fromBox = tables.get(link.from) || notes.get(link.from);
+    const toBox = tables.get(link.to) || notes.get(link.to);
+    if (!fromBox || !toBox) continue;
+
+    const dx = toBox.x - fromBox.x;
+    const dy = toBox.y - fromBox.y;
+    const horizGap = Math.abs(dx) - (fromBox.width / 2 + toBox.width / 2);
+    const vertGap = Math.abs(dy) - (fromBox.height / 2 + toBox.height / 2);
+
+    let startPoint: { x: number; y: number };
+    let endPoint: { x: number; y: number };
+
+    if (horizGap >= vertGap) {
+      startPoint = { x: fromBox.x + (dx >= 0 ? fromBox.width / 2 : -fromBox.width / 2), y: fromBox.y };
+      endPoint = { x: toBox.x + (dx >= 0 ? -toBox.width / 2 : toBox.width / 2), y: toBox.y };
+    } else {
+      startPoint = { x: fromBox.x, y: fromBox.y + (dy >= 0 ? fromBox.height / 2 : -fromBox.height / 2) };
+      endPoint = { x: toBox.x, y: toBox.y + (dy >= 0 ? -toBox.height / 2 : toBox.height / 2) };
+    }
+
+    noteLinks.push({
+      id: link.id,
+      from: link.from,
+      to: link.to,
+      startPoint,
+      endPoint
+    });
+  }
+
   return {
     minX: computedMinX,
     minY: computedMinY,
     width,
     height,
     tables,
-    relations
+    relations,
+    notes,
+    noteLinks
   };
 }

@@ -1,4 +1,5 @@
-import { ChenAST, Entity, Relationship, Attribute, Connection, Specialization, StyleOverride, DiagramConfig } from "./types";
+import { ChenAST, Entity, Relationship, Attribute, Connection, Specialization, StyleOverride, DiagramConfig, DiagramNote } from "./types";
+import { DEFAULT_NOTE_FILL, unescapeNoteDSLText } from "./note-renderer";
 
 export class ParseError extends Error {
   constructor(
@@ -20,6 +21,7 @@ export interface Token {
     | "RELATIONSHIP"
     | "IDENTIFYING_RELATIONSHIP"
     | "SPECIALIZATION"
+    | "NOTE"
     | "KEY"
     | "WEAK_KEY"
     | "MULTIVALUED"
@@ -185,12 +187,32 @@ export class Lexer {
         continue;
       }
 
-      // Strings (double quoted or single quoted)
+      // Hex color literals (e.g. #fef9c3, #fff)
+      if (char === "#" && /[0-9a-fA-F]/.test(this.peek(1))) {
+        let hex = "#";
+        this.advance();
+        while (/[0-9a-fA-F]/.test(this.peek())) {
+          hex += this.peek();
+          this.advance();
+        }
+        tokens.push({ type: "STRING", value: hex, line: startLine, col: startCol });
+        continue;
+      }
+
+      // Strings (double quoted or single quoted, supporting escaped characters)
       if (char === '"' || char === "'") {
         const quoteChar = char;
         let strVal = "";
         this.advance(); // Skip open quote
         while (this.pos < this.input.length && this.peek() !== quoteChar) {
+          if (this.peek() === "\\" && this.pos + 1 < this.input.length) {
+            const nextChar = this.peek(1);
+            if (nextChar === "n") strVal += "\n";
+            else if (nextChar === '"' || nextChar === "'" || nextChar === "\\") strVal += nextChar;
+            else strVal += "\\" + nextChar;
+            this.advance(2);
+            continue;
+          }
           strVal += this.peek();
           this.advance();
         }
@@ -224,6 +246,7 @@ export class Lexer {
           ident === "relacionamento_identificacao"
         ) type = "IDENTIFYING_RELATIONSHIP";
         else if (ident === "specialization" || ident === "especializacao") type = "SPECIALIZATION";
+        else if (ident === "note" || ident === "nota") type = "NOTE";
         else if (ident === "key" || ident === "chave") type = "KEY";
         else if (ident === "weak_key" || ident === "partial_key" || ident === "chave_parcial" || ident === "chave_fraca") type = "WEAK_KEY";
         else if (ident === "multivalued" || ident === "multivalorado") type = "MULTIVALUED";
@@ -276,7 +299,8 @@ export class Parser {
       entities: [],
       relationships: [],
       specializations: [],
-      connections: []
+      connections: [],
+      notes: []
     };
 
     // Require 'chenER' header
@@ -396,6 +420,35 @@ export class Parser {
           subclasses,
           pos: metadata.pos
         });
+      } else if (tok.type === "NOTE") {
+        this.advance(); // consume note/nota
+        let noteId = `Nota_${(ast.notes?.length || 0) + 1}`;
+        if (this.peek().type === "IDENTIFIER") {
+          noteId = this.advance().value;
+        }
+        let metadata = this.parseBracketMetadata();
+        let text = "";
+        if (this.peek().type === "STRING") {
+          text = unescapeNoteDSLText(this.advance().value);
+        }
+        // Allow trailing bracket metadata after string: note Id "Text" [pos: x, y] [fill: #...]
+        while (this.peek().type === "BRACKET_OPEN") {
+          const extra = this.parseBracketMetadata();
+          if (extra.pos) metadata.pos = extra.pos;
+          if (extra.style) metadata.style = { ...(metadata.style || {}), ...extra.style };
+        }
+        const style: StyleOverride = {
+          fill: DEFAULT_NOTE_FILL,
+          ...(metadata.style || {})
+        };
+        const noteObj: DiagramNote = {
+          id: noteId,
+          text,
+          pos: metadata.pos,
+          style
+        };
+        ast.notes = ast.notes || [];
+        ast.notes.push(noteObj);
       } else if (tok.type === "IDENTIFIER") {
         // Connection statement: Source ID LinkOperator Target ID
         const fromTok = this.advance();

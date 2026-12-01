@@ -1,3 +1,4 @@
+import { drawNoteSVG } from "../note-renderer";
 import {
   LogicalCardinality,
   LogicalNotation,
@@ -205,6 +206,19 @@ const LOGICAL_BASE_STYLES = `
     stroke-width: 14px;
     cursor: pointer;
   }
+  .logical-note-link {
+    stroke: var(--logical-line);
+    stroke-width: 1.6px;
+    stroke-dasharray: 4 4;
+    stroke-linecap: round;
+    fill: none;
+    opacity: 0.78;
+  }
+  .edge-group.selected .logical-note-link {
+    stroke: #FF5A43 !important;
+    stroke-width: 2.6px !important;
+    opacity: 1 !important;
+  }
   .logical-crowsfoot-stroke {
     fill: none;
     stroke: var(--logical-line);
@@ -245,7 +259,8 @@ const LOGICAL_BASE_STYLES = `
   .node-group.interactive {
     cursor: move;
   }
-  .node-group.interactive.selected .logical-table-card {
+  .node-group.interactive.selected .logical-table-card,
+  .node-group.interactive.selected .diagram-note-body {
     stroke: #FF5A43 !important;
     stroke-width: 3px !important;
   }
@@ -365,7 +380,7 @@ function drawNumericCardLabel(
   return `<text x="${lx}" y="${ly}" class="logical-card-label">${formatNumericCardinality(card)}</text>`;
 }
 
-function drawLogicalRelation(
+export function renderLogicalRelationInner(
   rel: PositionedLogicalRelation,
   notation: LogicalNotation
 ): string {
@@ -415,8 +430,7 @@ function drawLogicalRelation(
   const showNumeric = notation === "numeric" || notation === "both";
 
   const dashedClass = rel.identifying ? "" : " non-identifying";
-  let parts = `  <g class="edge-group logical-edge" data-id="${escapeXml(rel.id)}" data-from="${escapeXml(rel.from)}" data-to="${escapeXml(rel.to)}">\n`;
-  parts += `    <path d="${d}" class="logical-edge-hit" />\n`;
+  let parts = `    <path d="${d}" class="logical-edge-hit" />\n`;
   parts += `    <path d="${d}" class="logical-edge-path${dashedClass}" />\n`;
 
   if (showCrowsFoot) {
@@ -433,6 +447,15 @@ function drawLogicalRelation(
     parts += `    <text x="${midX.toFixed(1)}" y="${(midY - 8).toFixed(1)}" class="logical-rel-label">${escapeXml(rel.label)}</text>\n`;
   }
 
+  return parts;
+}
+
+function drawLogicalRelation(
+  rel: PositionedLogicalRelation,
+  notation: LogicalNotation
+): string {
+  let parts = `  <g class="edge-group logical-edge" data-id="${escapeXml(rel.id)}" data-from="${escapeXml(rel.from)}" data-to="${escapeXml(rel.to)}">\n`;
+  parts += renderLogicalRelationInner(rel, notation);
   parts += `  </g>\n`;
   return parts;
 }
@@ -552,9 +575,26 @@ export function renderLogicalSVG(
     output += drawLogicalRelation(rel, notation);
   }
 
+  // Draw dotted note annotation links
+  if (graph.noteLinks) {
+    for (const link of graph.noteLinks) {
+      output += `  <g class="edge-group logical-note-edge" data-edge-kind="note-link" data-id="${escapeXml(link.id)}" data-from="${escapeXml(link.from)}" data-to="${escapeXml(link.to)}">\n`;
+      output += `    <line x1="${link.startPoint.x}" y1="${link.startPoint.y}" x2="${link.endPoint.x}" y2="${link.endPoint.y}" class="logical-edge-hit" />\n`;
+      output += `    <line x1="${link.startPoint.x}" y1="${link.startPoint.y}" x2="${link.endPoint.x}" y2="${link.endPoint.y}" class="logical-note-link" />\n`;
+      output += `  </g>\n`;
+    }
+  }
+
   // Draw tables on top
   for (const table of graph.tables.values()) {
     output += drawLogicalTable(table, interactive);
+  }
+
+  // Draw sticky notes
+  if (graph.notes) {
+    for (const note of graph.notes.values()) {
+      output += drawNoteSVG(note, interactive);
+    }
   }
 
   output += `</svg>`;

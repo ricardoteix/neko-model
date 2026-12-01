@@ -1,11 +1,13 @@
 import { ParseError } from "../parser";
-import { StyleOverride } from "../types";
+import { DiagramNote, StyleOverride } from "../types";
+import { DEFAULT_NOTE_FILL, unescapeNoteDSLText } from "../note-renderer";
 import {
   LogicalAST,
   LogicalCardinality,
   LogicalColumn,
   LogicalConfig,
   LogicalNotation,
+  LogicalNoteLink,
   LogicalRelation,
   LogicalTable
 } from "./types";
@@ -214,6 +216,8 @@ export function parseLogicalDSL(input: string): LogicalAST {
   const config: LogicalConfig = {};
   const tables: LogicalTable[] = [];
   const relations: LogicalRelation[] = [];
+  const notes: DiagramNote[] = [];
+  const noteLinks: LogicalNoteLink[] = [];
 
   let headerFound = false;
   let i = 0;
@@ -353,6 +357,59 @@ export function parseLogicalDSL(input: string): LogicalAST {
       continue;
     }
 
+    // 3b. Sticky note declaration: note Id "Text" [pos: x, y] [fill: #...]
+    const noteMatch = cleaned.match(/^(?:note|nota)\s+(.*)$/i);
+    if (noteMatch) {
+      const rest = noteMatch[1].trim();
+      let noteId = `Nota_${notes.length + 1}`;
+      let text = "";
+      let pos: { x: number; y: number } | null = null;
+      let style: StyleOverride | null = null;
+
+      // Extract quoted string literal (supporting escaped quotes & \n)
+      const strMatch = rest.match(/"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'/);
+      if (strMatch) {
+        const rawText = strMatch[1] !== undefined ? strMatch[1] : strMatch[2] || "";
+        text = unescapeNoteDSLText(rawText);
+
+        const beforeStr = rest.slice(0, strMatch.index!).trim();
+        const afterStr = rest.slice(strMatch.index! + strMatch[0].length).trim();
+
+        const beforeIdMatch = beforeStr.match(/^([A-Za-z_À-ÿ][A-Za-z0-9_À-ÿ-]*)/);
+        if (beforeIdMatch) noteId = beforeIdMatch[1];
+
+        const metaAll = `${beforeStr} ${afterStr}`;
+        const bracketMatches = metaAll.match(/\[[^\]]*\]/g);
+        if (bracketMatches) {
+          for (const bm of bracketMatches) {
+            const parsedMeta = parseMetaBracket(bm.slice(1, -1));
+            if (parsedMeta.pos) pos = parsedMeta.pos;
+            if (parsedMeta.style) style = { ...(style || {}), ...parsedMeta.style };
+          }
+        }
+      } else {
+        // Fallback: note Id [pos: ...] without text
+        const idMatch = rest.match(/^([A-Za-z_À-ÿ][A-Za-z0-9_À-ÿ-]*)/);
+        if (idMatch) noteId = idMatch[1];
+        const bracketMatches = rest.match(/\[[^\]]*\]/g);
+        if (bracketMatches) {
+          for (const bm of bracketMatches) {
+            const parsedMeta = parseMetaBracket(bm.slice(1, -1));
+            if (parsedMeta.pos) pos = parsedMeta.pos;
+            if (parsedMeta.style) style = { ...(style || {}), ...parsedMeta.style };
+          }
+        }
+      }
+
+      notes.push({
+        id: noteId,
+        text,
+        pos,
+        style: { fill: DEFAULT_NOTE_FILL, ...(style || {}) }
+      });
+      continue;
+    }
+
     // 4. Relationship declaration
     // 4a. Symbolic Crow's Foot: A ||--o{ B : "label" or A |o..|{ B
     const symbolicRe =
@@ -408,6 +465,18 @@ export function parseLogicalDSL(input: string): LogicalAST {
       continue;
     }
 
+    // 4c. Dotted annotation link: Nota_1 .. Tabela (or Nota_1 -- Tabela)
+    const noteLinkRe = /^("[^"]+"|[^\s.]+)\s*(\.\.|--)\s*("[^"]+"|[^\s:]+)$/;
+    const noteLinkMatch = cleaned.match(noteLinkRe);
+    if (noteLinkMatch) {
+      noteLinks.push({
+        id: `nlink_${noteLinks.length + 1}`,
+        from: unquote(noteLinkMatch[1]),
+        to: unquote(noteLinkMatch[3])
+      });
+      continue;
+    }
+
     throw new ParseError(`Unexpected statement: "${cleaned}"`, lineNum, 1);
   }
 
@@ -419,6 +488,8 @@ export function parseLogicalDSL(input: string): LogicalAST {
     kind: "logical",
     config,
     tables,
-    relations
+    relations,
+    notes,
+    noteLinks
   };
 }
