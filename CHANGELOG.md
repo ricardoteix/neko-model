@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v1.8.0] - 2026-12-01
+
+### Features
+
+- **playground:** add base64 url converter route and llm static artifacts (`0312c56`)
+
 ## [v1.7.0] - 2026-12-01
 
 ### Features
