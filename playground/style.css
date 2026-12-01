@@ -2410,6 +2410,38 @@ body.dark .btn-convert-logical:hover {
   color: #ffffff;
 }
 
+.composite-subattrs-box {
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px dashed var(--border-color);
+  background: rgba(148, 163, 184, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.composite-subattrs-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.composite-subattr-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.composite-subattr-row input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
 /* Mobile Responsiveness */
 @media (max-width: 768px) {
   .workspace {

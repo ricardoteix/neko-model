@@ -130,4 +130,57 @@ entity Customer [pos: 100, 200] {
     expect(ast2.entities[0].attributes[0].offset).toEqual([0, -80]);
     expect(ast2.entities[0].attributes[1].pos).toEqual({ x: 150, y: 250 });
   });
+
+  test("Should quote multi-word identifiers and preserve Unicode accents on round-trip", () => {
+    const dsl = `chenER
+notation minmax
+
+entity "Usuário VIP" {
+  código key
+  "Descrição Geral"
+}
+
+relationship "Faz Pedido"
+
+"Usuário VIP" -- "Faz Pedido" : (1,1)`;
+
+    const ast = parseDSL(dsl);
+    const serialized = stringifyAST(ast);
+
+    expect(serialized).toContain('entity "Usuário VIP"');
+    expect(serialized).toContain("código key");
+    expect(serialized).toContain('"Descrição Geral"');
+    expect(serialized).toContain('"Usuário VIP" -- "Faz Pedido" : (1,1)');
+
+    const ast2 = parseDSL(serialized);
+    expect(ast2.entities[0].id).toBe("Usuário VIP");
+    expect(ast2.entities[0].attributes.map((a) => a.id)).toEqual(["código", "Descrição Geral"]);
+    expect(ast2.connections[0]).toMatchObject({ from: "Usuário VIP", to: "Faz Pedido", cardinality: "(1,1)" });
+  });
+
+  test("Should safely omit empty composite() and round-trip composite attributes with Unicode/spaced children and child offsets", () => {
+    const ast = parseDSL(`chenER
+entity Cliente {
+  endereco composite("Rua Principal" [offset: -90, -50], número [pos: 400, 120], cep) [offset: 0, -85]
+}`);
+    const serialized = stringifyAST(ast);
+    expect(serialized).toContain(
+      'endereco composite("Rua Principal" [offset: -90, -50], número [pos: 400, 120], cep) [offset: 0, -85]'
+    );
+    const reparsed = parseDSL(serialized);
+    expect(reparsed.entities[0].attributes[0].isComposite).toBe(true);
+    expect(reparsed.entities[0].attributes[0].children.map((c) => c.id)).toEqual([
+      "Rua Principal",
+      "número",
+      "cep"
+    ]);
+    expect(reparsed.entities[0].attributes[0].children[0].offset).toEqual([-90, -50]);
+    expect(reparsed.entities[0].attributes[0].children[1].pos).toEqual({ x: 400, y: 120 });
+
+    // Empty children guard must never emit unparseable `composite()`
+    reparsed.entities[0].attributes[0].children = [];
+    const safeSerialized = stringifyAST(reparsed);
+    expect(safeSerialized).not.toContain("composite()");
+    expect(() => parseDSL(safeSerialized)).not.toThrow();
+  });
 });

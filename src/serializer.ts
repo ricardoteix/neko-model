@@ -1,6 +1,26 @@
 import { ChenAST, Entity, Relationship, Specialization, Connection, Attribute, StyleOverride } from "./types";
 import { escapeNoteDSLText } from "./note-renderer";
 
+const CHEN_RESERVED_KEYWORDS = new Set([
+  "chener", "theme", "tema", "layout", "attribute_layout", "layout_atributos",
+  "notation", "notacao", "notação",
+  "entity", "entidade", "weak_entity", "entidade_fraca",
+  "relationship", "relacionamento",
+  "identifying_relationship", "ident_relationship",
+  "relacionamento_identificador", "relacionamento_identificacao", "relacionamento_identificação",
+  "specialization", "especializacao", "especialização",
+  "note", "nota",
+  "key", "chave", "weak_key", "partial_key", "chave_parcial", "chave_fraca",
+  "multivalued", "multivalorado", "derived", "derivado", "composite", "composto"
+]);
+
+function formatId(id: string): string {
+  if (/^[\p{L}_][\p{L}\p{N}_-]*$/u.test(id) && !CHEN_RESERVED_KEYWORDS.has(id.toLowerCase())) {
+    return id;
+  }
+  return `"${id.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+}
+
 function stringifyBracketMetadata(
   offset: [number, number] | null,
   style: any | null,
@@ -37,7 +57,7 @@ function stringifyBracketMetadata(
 }
 
 function stringifyAttribute(attr: Attribute): string {
-  let res = attr.id;
+  let res = formatId(attr.id);
   if (attr.isKey) {
     res += " key";
   } else if (attr.isWeakKey) {
@@ -46,8 +66,10 @@ function stringifyAttribute(attr: Attribute): string {
     res += " multivalued";
   } else if (attr.isDerived) {
     res += " derived";
-  } else if (attr.isComposite) {
-    const childNames = attr.children.map(c => c.id).join(", ");
+  } else if (attr.isComposite && attr.children && attr.children.length > 0) {
+    const childNames = attr.children
+      .map(c => `${formatId(c.id)}${stringifyBracketMetadata(c.offset, c.style, null, c.pos || null)}`)
+      .join(", ");
     res += ` composite(${childNames})`;
   }
   res += stringifyBracketMetadata(attr.offset, attr.style, null, attr.pos || null);
@@ -71,7 +93,7 @@ export function stringifyAST(ast: ChenAST): string {
   // 2. Entities
   for (const ent of ast.entities) {
     let decl = ent.isWeak ? "weak_entity" : "entity";
-    decl += ` ${ent.id}`;
+    decl += ` ${formatId(ent.id)}`;
     decl += stringifyBracketMetadata(ent.offset, ent.style, null, ent.pos || null);
 
     if (ent.attributes && ent.attributes.length > 0) {
@@ -85,7 +107,7 @@ export function stringifyAST(ast: ChenAST): string {
   // 3. Relationships
   for (const rel of ast.relationships) {
     let decl = rel.isIdentifying ? "identifying_relationship" : "relationship";
-    decl += ` ${rel.id}`;
+    decl += ` ${formatId(rel.id)}`;
     decl += stringifyBracketMetadata(rel.offset, rel.style, null, rel.pos || null);
 
     if (rel.attributes && rel.attributes.length > 0) {
@@ -98,16 +120,16 @@ export function stringifyAST(ast: ChenAST): string {
 
   // 4. Specializations
   for (const spec of ast.specializations) {
-    let decl = `specialization ${spec.id}`;
+    let decl = `specialization ${formatId(spec.id)}`;
     decl += stringifyBracketMetadata(null, null, null, spec.pos || null);
     decl += " {\n";
     decl += `  type: ${spec.type}\n`;
     decl += `  participation: ${spec.participation}\n`;
     if (spec.superclass) {
-      decl += `  superclass: ${spec.superclass}\n`;
+      decl += `  superclass: ${formatId(spec.superclass)}\n`;
     }
     if (spec.subclasses && spec.subclasses.length > 0) {
-      decl += `  subclasses: ${spec.subclasses.join(", ")}\n`;
+      decl += `  subclasses: ${spec.subclasses.map(formatId).join(", ")}\n`;
     }
     decl += "}";
     lines.push(decl);
@@ -118,7 +140,7 @@ export function stringifyAST(ast: ChenAST): string {
   // 5. Connections
   for (const conn of ast.connections) {
     const op = conn.participation === "total" ? "==" : "--";
-    let decl = `${conn.from} ${op} ${conn.to}`;
+    let decl = `${formatId(conn.from)} ${op} ${formatId(conn.to)}`;
     
     if (conn.cardinality) {
       decl += ` : ${conn.cardinality}`;
@@ -134,7 +156,7 @@ export function stringifyAST(ast: ChenAST): string {
   if (ast.notes && ast.notes.length > 0) {
     if (lines.length > 0 && lines[lines.length - 1] !== "") lines.push("");
     for (const note of ast.notes) {
-      let decl = `note ${note.id} "${escapeNoteDSLText(note.text)}"`;
+      let decl = `note ${formatId(note.id)} "${escapeNoteDSLText(note.text)}"`;
       decl += stringifyBracketMetadata(null, note.style || null, null, note.pos || null);
       lines.push(decl);
     }

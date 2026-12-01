@@ -104,7 +104,7 @@ export const nekoLanguage = StreamLanguage.define({
     }
 
     // 8. Properties with colons: e.g. type:, superclass:, pos:, offset:
-    const propMatch = stream.match(/^[a-zA-Z_][a-zA-Z0-9_-]*(?=:)/);
+    const propMatch = stream.match(/^[\p{L}_][\p{L}\p{N}_-]*(?=:)/u);
     if (propMatch) {
       if (state.inBrackets) {
         return "definitionKeyword"; // pos, offset, dir, fill, etc.
@@ -113,7 +113,7 @@ export const nekoLanguage = StreamLanguage.define({
     }
 
     // 9. Words / Identifiers
-    const wordMatch = stream.match(/^[a-zA-Z_][a-zA-Z0-9_-]*/);
+    const wordMatch = stream.match(/^[\p{L}_][\p{L}\p{N}_-]*/u);
     if (wordMatch) {
       const word = Array.isArray(wordMatch) ? wordMatch[0] : stream.current();
 

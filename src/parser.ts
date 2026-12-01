@@ -224,10 +224,10 @@ export class Lexer {
         continue;
       }
 
-      // Identifiers and Keywords
-      if (/[a-zA-Z_]/.test(char)) {
+      // Identifiers and Keywords (Unicode-aware for accented PT-BR names)
+      if (/[\p{L}_]/u.test(char)) {
         let ident = "";
-        while (/[a-zA-Z0-9_-]/.test(this.peek())) {
+        while (this.peek() && /[\p{L}\p{N}_-]/u.test(this.peek())) {
           ident += this.peek();
           this.advance();
         }
@@ -242,7 +242,8 @@ export class Lexer {
           ident === "tema" ||
           ident === "layout_atributos" ||
           ident === "notation" ||
-          ident === "notacao"
+          ident === "notacao" ||
+          ident === "notação"
         ) type = "CONFIG";
         else if (ident === "entity" || ident === "entidade") type = "ENTITY";
         else if (ident === "weak_entity" || ident === "entidade_fraca") type = "WEAK_ENTITY";
@@ -251,9 +252,10 @@ export class Lexer {
           ident === "identifying_relationship" ||
           ident === "ident_relationship" ||
           ident === "relacionamento_identificador" ||
-          ident === "relacionamento_identificacao"
+          ident === "relacionamento_identificacao" ||
+          ident === "relacionamento_identificação"
         ) type = "IDENTIFYING_RELATIONSHIP";
-        else if (ident === "specialization" || ident === "especializacao") type = "SPECIALIZATION";
+        else if (ident === "specialization" || ident === "especializacao" || ident === "especialização") type = "SPECIALIZATION";
         else if (ident === "note" || ident === "nota") type = "NOTE";
         else if (ident === "key" || ident === "chave") type = "KEY";
         else if (ident === "weak_key" || ident === "partial_key" || ident === "chave_parcial" || ident === "chave_fraca") type = "WEAK_KEY";
@@ -301,6 +303,17 @@ export class Parser {
     return this.advance();
   }
 
+  /**
+   * Matches either a bare identifier or a quoted string name (e.g. `"Item Pedido"`).
+   */
+  private matchName(): Token {
+    const tok = this.peek();
+    if (tok.type === "IDENTIFIER" || (tok.type === "STRING" && tok.value.length > 0)) {
+      return this.advance();
+    }
+    throw new ParseError(`Expected identifier or quoted name but found '${tok.type}' (${tok.value})`, tok.line, tok.col);
+  }
+
   public parse(): ChenAST {
     const ast: ChenAST = {
       config: {},
@@ -323,7 +336,7 @@ export class Parser {
         let cfgKey = configTok.value;
         if (cfgKey === "tema") cfgKey = "theme";
         if (cfgKey === "layout_atributos") cfgKey = "attribute_layout";
-        if (cfgKey === "notacao") cfgKey = "notation";
+        if (cfgKey === "notacao" || cfgKey === "notação") cfgKey = "notation";
         if (cfgKey === "notation") {
           const normVal = valueTok.value.toLowerCase();
           if (normVal === "minmax" || normVal === "min-max" || normVal === "numeric" || normVal === "brmodelo") {
@@ -338,7 +351,7 @@ export class Parser {
         const isWeak = tok.type === "WEAK_ENTITY";
         this.advance(); // consume keyword
         
-        const idTok = this.match("IDENTIFIER");
+        const idTok = this.matchName();
         const metadata = this.parseBracketMetadata();
         
         let attributes: Attribute[] = [];
@@ -362,7 +375,7 @@ export class Parser {
         const isIdentifying = tok.type === "IDENTIFYING_RELATIONSHIP";
         this.advance(); // consume keyword
         
-        const idTok = this.match("IDENTIFIER");
+        const idTok = this.matchName();
         const metadata = this.parseBracketMetadata();
 
         let attributes: Attribute[] = [];
@@ -385,7 +398,7 @@ export class Parser {
       } else if (tok.type === "SPECIALIZATION") {
         this.advance(); // consume keyword
         
-        const idTok = this.match("IDENTIFIER");
+        const idTok = this.matchName();
         const metadata = this.parseBracketMetadata();
         this.match("BRACE_OPEN");
 
@@ -407,7 +420,7 @@ export class Parser {
             } else {
               throw new ParseError("Specialization type must be 'disjoint'/'disjunta' or 'overlapping'/'sobreposta'", propTok.line, propTok.col);
             }
-          } else if (propTok.value === "participation" || propTok.value === "participacao") {
+          } else if (propTok.value === "participation" || propTok.value === "participacao" || propTok.value === "participação") {
             const val = this.match("IDENTIFIER").value;
             if (val === "partial" || val === "parcial") {
               participation = "partial";
@@ -417,12 +430,12 @@ export class Parser {
               throw new ParseError("Specialization participation must be 'partial'/'parcial' or 'total'", propTok.line, propTok.col);
             }
           } else if (propTok.value === "superclass" || propTok.value === "superclasse") {
-            superclass = this.match("IDENTIFIER").value;
+            superclass = this.matchName().value;
           } else if (propTok.value === "subclasses") {
-            subclasses.push(this.match("IDENTIFIER").value);
+            subclasses.push(this.matchName().value);
             while (this.peek().type === "COMMA") {
               this.advance(); // skip comma
-              subclasses.push(this.match("IDENTIFIER").value);
+              subclasses.push(this.matchName().value);
             }
           } else {
             throw new ParseError(`Unknown property '${propTok.value}' in specialization`, propTok.line, propTok.col);
@@ -467,7 +480,7 @@ export class Parser {
         };
         ast.notes = ast.notes || [];
         ast.notes.push(noteObj);
-      } else if (tok.type === "IDENTIFIER") {
+      } else if (tok.type === "IDENTIFIER" || tok.type === "STRING") {
         // Connection statement: Source ID LinkOperator Target ID
         const fromTok = this.advance();
         const linkTok = this.peek();
@@ -479,7 +492,7 @@ export class Parser {
         this.advance(); // consume connection operator
         const participation = linkTok.type === "LINK_TOTAL" ? "total" : "partial";
         
-        const toTok = this.match("IDENTIFIER");
+        const toTok = this.matchName();
 
         let cardinality: string | null = null;
         let role: string | null = null;
@@ -541,7 +554,7 @@ export class Parser {
   }
 
   private parseAttribute(): Attribute {
-    const idTok = this.match("IDENTIFIER");
+    const idTok = this.matchName();
 
     let isKey = false;
     let isWeakKey = false;
@@ -569,34 +582,29 @@ export class Parser {
       isComposite = true;
       this.match("PAREN_OPEN");
       
-      // Parse composite child names (comma separated list of identifiers)
-      const childId = this.match("IDENTIFIER").value;
-      children.push({
-        id: childId,
-        isKey: false,
-        isWeakKey: false,
-        isMultivalued: false,
-        isDerived: false,
-        isComposite: false,
-        children: [],
-        offset: null,
-        style: null
-      });
-
-      while (this.peek().type === "COMMA") {
-        this.advance(); // skip comma
-        const nextChildId = this.match("IDENTIFIER").value;
-        children.push({
-          id: nextChildId,
+      // Parse composite child names with optional per-child bracket metadata ([offset: x, y], [pos: x, y])
+      const parseCompositeChild = (): Attribute => {
+        const childId = this.matchName().value;
+        const childMeta = this.parseBracketMetadata();
+        return {
+          id: childId,
           isKey: false,
           isWeakKey: false,
           isMultivalued: false,
           isDerived: false,
           isComposite: false,
           children: [],
-          offset: null,
-          style: null
-        });
+          offset: childMeta.offset,
+          style: childMeta.style,
+          pos: childMeta.pos
+        };
+      };
+
+      children.push(parseCompositeChild());
+
+      while (this.peek().type === "COMMA") {
+        this.advance(); // skip comma
+        children.push(parseCompositeChild());
       }
       this.match("PAREN_CLOSE");
     }

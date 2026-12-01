@@ -327,4 +327,41 @@ describe("Chen ER DSL Parser Tests", () => {
     expect(ast.entities).toHaveLength(1);
     expect(ast.entities[0].id).toBe("Cliente");
   });
+
+  test("Should parse Unicode accented identifiers and quoted multi-word names", () => {
+    const dsl = `
+      chenER
+      notação minmax
+
+      entidade Usuário {
+        código chave
+        descrição
+        "Nome Completo"
+        endereço composto(logradouro, número)
+      }
+
+      entidade "Item Pedido" {
+        "Preço Unitário"
+      }
+
+      relacionamento "Realiza Compra"
+
+      Usuário -- "Realiza Compra" : (1,1)
+      "Realiza Compra" -- "Item Pedido" : (0,N)
+    `;
+
+    const ast = parseDSL(dsl);
+    expect(ast.config.notation).toBe("minmax");
+    expect(ast.entities.map((e) => e.id)).toEqual(["Usuário", "Item Pedido"]);
+    expect(ast.entities[0].attributes.map((a) => a.id)).toEqual([
+      "código",
+      "descrição",
+      "Nome Completo",
+      "endereço"
+    ]);
+    expect(ast.entities[0].attributes[3].children.map((c) => c.id)).toEqual(["logradouro", "número"]);
+    expect(ast.relationships[0].id).toBe("Realiza Compra");
+    expect(ast.connections[0]).toMatchObject({ from: "Usuário", to: "Realiza Compra", cardinality: "(1,1)" });
+    expect(ast.connections[1]).toMatchObject({ from: "Realiza Compra", to: "Item Pedido", cardinality: "(0,N)" });
+  });
 });

@@ -600,4 +600,34 @@ describe("Chen ER Layout Manager Tests", () => {
     expect(Number.isFinite(num.x)).toBe(true);
     expect(Number.isFinite(num.y)).toBe(true);
   });
+
+  test("Should space 5+ composite sub-attributes without overlap and respect manual child [offset: dx, dy]", () => {
+    const dsl = `
+      chenER
+      attribute_layout manual
+      entity Cliente [pos: 300, 300] {
+        endereco composite(rua [offset: -120, -40], numero, bairro, cidade, cep) [offset: 0, -100]
+      }
+    `;
+    const ast = parseDSL(dsl);
+    const graph = layoutDiagram(ast);
+
+    const parent = graph.nodes.get("Cliente_attr_endereco")!;
+    expect(parent.x).toBe(300);
+    expect(parent.y).toBe(200);
+
+    // Manual child offset applied relative to parent composite attribute
+    const rua = graph.nodes.get("Cliente_attr_endereco_child_rua")!;
+    expect(rua.x).toBe(180); // 300 - 120
+    expect(rua.y).toBe(160); // 200 - 40
+
+    // Automatic children (numero, bairro, cidade, cep) should have clean spacing without overlapping neighbors
+    const autoIds = ["numero", "bairro", "cidade", "cep"].map((c) => `Cliente_attr_endereco_child_${c}`);
+    for (let i = 0; i < autoIds.length - 1; i++) {
+      const a = graph.nodes.get(autoIds[i])!;
+      const b = graph.nodes.get(autoIds[i + 1])!;
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      expect(dist).toBeGreaterThan(75);
+    }
+  });
 });

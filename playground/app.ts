@@ -1665,8 +1665,23 @@ document.addEventListener("DOMContentLoaded", () => {
               storeInitialConnectedLineCoordinatesForSelection(allNodesToDrag);
             }
           }
-        } else if (activeTool === "attribute" && type !== "attribute" && type !== "specialization") {
-          // Add attribute tool click on parent
+        } else if (activeTool === "attribute" && type === "attribute") {
+          // Clicking an existing attribute with the Attribute tool makes it composite and adds 1 sub-attribute
+          const attrInfo = findAttributeByNodeId(id);
+          if (attrInfo) {
+            const targetAttr = attrInfo.parentAttr || attrInfo.attr;
+            recordState();
+            targetAttr.isKey = false;
+            targetAttr.isWeakKey = false;
+            targetAttr.isMultivalued = false;
+            targetAttr.isDerived = false;
+            targetAttr.isComposite = true;
+            if (!targetAttr.children) targetAttr.children = [];
+            targetAttr.children.push(createChildAttribute(targetAttr));
+            serializeAndSync();
+          }
+        } else if (activeTool === "attribute" && type !== "specialization" && type !== "note") {
+          // Add attribute tool click on Entity or Relationship
           recordState();
           const uniqueNum = Date.now().toString().slice(-3);
           const parent = parsedAST.entities.find((x: any) => x.id === id) || 
@@ -2686,6 +2701,296 @@ document.addEventListener("DOMContentLoaded", () => {
       .replace(/>/g, "&gt;");
   }
 
+  function createChildAttribute(parentAttr: Attribute): Attribute {
+    const existing = new Set((parentAttr.children || []).map((c) => c.id.toLowerCase()));
+    let n = (parentAttr.children?.length || 0) + 1;
+    while (existing.has(`sub_${n}`)) n++;
+    return {
+      id: `sub_${n}`,
+      isKey: false,
+      isWeakKey: false,
+      isMultivalued: false,
+      isDerived: false,
+      isComposite: false,
+      children: [],
+      offset: null,
+      style: null
+    };
+  }
+
+  function buildOwnerAttributesSectionHTML(attrs: Attribute[], allowKeys: boolean, t: any): string {
+    const attributesHTML = attrs
+      .map((a: Attribute, idx: number) => {
+        const subAttrsHTML = a.isComposite
+          ? `
+            <div class="composite-subattrs-box">
+              <span class="composite-subattrs-label">${escapeHtml(t.subAttributes || "Sub-atributos")} (${a.children?.length || 0})</span>
+              ${(a.children || [])
+                .map(
+                  (child, cIdx) => `
+                <div class="composite-subattr-row">
+                  <input type="text" class="subattr-name-input" data-attr-idx="${idx}" data-child-idx="${cIdx}" value="${escapeAttr(child.id)}" placeholder="${escapeAttr(t.subAttrPlaceholder || "ex: rua, cidade")}" />
+                  <button type="button" class="btn btn-sm btn-delete-subattr" data-attr-idx="${idx}" data-child-idx="${cIdx}" style="color: var(--error); border-color: rgba(239,68,68,0.3); background: rgba(239,68,68,0.05);">✕</button>
+                </div>`
+                )
+                .join("")}
+              <button type="button" class="btn btn-sm btn-add-subattr" data-attr-idx="${idx}" style="width: 100%;">${escapeHtml(t.addSubAttribute || "+ Sub-atributo")}</button>
+            </div>
+          `
+          : "";
+
+        return `
+          <div class="inspector-group" style="padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; margin-bottom: 8px; background: rgba(255,255,255,0.01);">
+            <div class="inspector-row">
+              <input type="text" class="attr-name-input" data-index="${idx}" value="${escapeAttr(a.id)}" style="flex: 1;" />
+              <button type="button" class="btn btn-sm btn-delete-attr" data-index="${idx}" style="color: var(--error); border-color: rgba(239,68,68,0.3); background: rgba(239,68,68,0.05);">✕</button>
+            </div>
+            ${
+              allowKeys
+                ? `
+            <label class="inspector-checkbox">
+              <input type="checkbox" class="attr-key-checkbox" data-index="${idx}" ${a.isKey ? "checked" : ""} /> ${t.primaryKey}
+            </label>
+            <label class="inspector-checkbox">
+              <input type="checkbox" class="attr-weak-checkbox" data-index="${idx}" ${a.isWeakKey ? "checked" : ""} /> ${t.partialKey}
+            </label>`
+                : ""
+            }
+            <label class="inspector-checkbox">
+              <input type="checkbox" class="attr-multi-checkbox" data-index="${idx}" ${a.isMultivalued ? "checked" : ""} /> ${t.multivalued}
+            </label>
+            <label class="inspector-checkbox">
+              <input type="checkbox" class="attr-derived-checkbox" data-index="${idx}" ${a.isDerived ? "checked" : ""} /> ${t.derived}
+            </label>
+            <label class="inspector-checkbox">
+              <input type="checkbox" class="attr-composite-checkbox" data-index="${idx}" ${a.isComposite ? "checked" : ""} /> ${t.composite || "Composto (⑂)"}
+            </label>
+            ${subAttrsHTML}
+          </div>
+        `;
+      })
+      .join("");
+
+    return `
+      <div class="inspector-group">
+        <label>${t.attributes} (${attrs.length})</label>
+        <div id="inspector-attrs" style="max-height: 280px; overflow-y: auto; margin-bottom: 8px;">
+          ${attributesHTML || `<p style="font-size: 12px; color: var(--color-muted); text-align: center; margin: 10px 0;">${t.noAttributes}</p>`}
+        </div>
+        <button type="button" id="btn-add-attr-panel" class="btn btn-sm btn-primary">${t.addAttribute}</button>
+      </div>
+    `;
+  }
+
+  function bindOwnerAttributesSectionEvents(getLiveOwner: () => any) {
+    document.getElementById("btn-add-attr-panel")?.addEventListener("click", () => {
+      const liveOwner = getLiveOwner();
+      if (!liveOwner) return;
+      recordState();
+      const uniqueNum = Date.now().toString().slice(-3);
+      const initialOffset = computeInitialAttributeOffset(liveOwner, parsedAST);
+      liveOwner.attributes.push({
+        id: `attr_${uniqueNum}`,
+        isKey: false,
+        isWeakKey: false,
+        isMultivalued: false,
+        isDerived: false,
+        isComposite: false,
+        children: [],
+        offset: initialOffset,
+        style: null
+      });
+      serializeAndSync();
+    });
+
+    inspectorContent.querySelectorAll(".attr-name-input").forEach((input) => {
+      let attrNameRecorded = false;
+      input.addEventListener("input", (e) => {
+        const liveOwner = getLiveOwner();
+        if (!liveOwner) return;
+        const idx = parseInt((e.target as HTMLInputElement).getAttribute("data-index") || "0");
+        const newName = (e.target as HTMLInputElement).value.trim();
+        if (newName && liveOwner.attributes[idx] && liveOwner.attributes[idx].id !== newName) {
+          if (!attrNameRecorded) {
+            recordState();
+            attrNameRecorded = true;
+          }
+          liveOwner.attributes[idx].id = newName;
+          serializeAndSync(true);
+        }
+      });
+      input.addEventListener("blur", () => {
+        attrNameRecorded = false;
+      });
+    });
+
+    inspectorContent.querySelectorAll(".attr-key-checkbox").forEach((chk) => {
+      chk.addEventListener("change", (e) => {
+        const liveOwner = getLiveOwner();
+        if (!liveOwner) return;
+        const idx = parseInt((e.target as HTMLInputElement).getAttribute("data-index") || "0");
+        const target = liveOwner.attributes[idx];
+        if (!target) return;
+        recordState();
+        target.isKey = (e.target as HTMLInputElement).checked;
+        if (target.isKey) {
+          target.isWeakKey = false;
+          target.isMultivalued = false;
+          target.isDerived = false;
+          target.isComposite = false;
+        }
+        serializeAndSync();
+      });
+    });
+
+    inspectorContent.querySelectorAll(".attr-weak-checkbox").forEach((chk) => {
+      chk.addEventListener("change", (e) => {
+        const liveOwner = getLiveOwner();
+        if (!liveOwner) return;
+        const idx = parseInt((e.target as HTMLInputElement).getAttribute("data-index") || "0");
+        const target = liveOwner.attributes[idx];
+        if (!target) return;
+        recordState();
+        target.isWeakKey = (e.target as HTMLInputElement).checked;
+        if (target.isWeakKey) {
+          target.isKey = false;
+          target.isMultivalued = false;
+          target.isDerived = false;
+          target.isComposite = false;
+        }
+        serializeAndSync();
+      });
+    });
+
+    inspectorContent.querySelectorAll(".attr-multi-checkbox").forEach((chk) => {
+      chk.addEventListener("change", (e) => {
+        const liveOwner = getLiveOwner();
+        if (!liveOwner) return;
+        const idx = parseInt((e.target as HTMLInputElement).getAttribute("data-index") || "0");
+        const target = liveOwner.attributes[idx];
+        if (!target) return;
+        recordState();
+        target.isMultivalued = (e.target as HTMLInputElement).checked;
+        if (target.isMultivalued) {
+          target.isKey = false;
+          target.isWeakKey = false;
+          target.isDerived = false;
+          target.isComposite = false;
+        }
+        serializeAndSync();
+      });
+    });
+
+    inspectorContent.querySelectorAll(".attr-derived-checkbox").forEach((chk) => {
+      chk.addEventListener("change", (e) => {
+        const liveOwner = getLiveOwner();
+        if (!liveOwner) return;
+        const idx = parseInt((e.target as HTMLInputElement).getAttribute("data-index") || "0");
+        const target = liveOwner.attributes[idx];
+        if (!target) return;
+        recordState();
+        target.isDerived = (e.target as HTMLInputElement).checked;
+        if (target.isDerived) {
+          target.isKey = false;
+          target.isWeakKey = false;
+          target.isMultivalued = false;
+          target.isComposite = false;
+        }
+        serializeAndSync();
+      });
+    });
+
+    inspectorContent.querySelectorAll(".attr-composite-checkbox").forEach((chk) => {
+      chk.addEventListener("change", (e) => {
+        const liveOwner = getLiveOwner();
+        if (!liveOwner) return;
+        const idx = parseInt((e.target as HTMLInputElement).getAttribute("data-index") || "0");
+        const target = liveOwner.attributes[idx];
+        if (!target) return;
+        recordState();
+        target.isComposite = (e.target as HTMLInputElement).checked;
+        if (target.isComposite) {
+          target.isKey = false;
+          target.isWeakKey = false;
+          target.isMultivalued = false;
+          target.isDerived = false;
+          if (!target.children || target.children.length === 0) {
+            target.children = [createChildAttribute(target)];
+          }
+        }
+        serializeAndSync();
+      });
+    });
+
+    inspectorContent.querySelectorAll(".subattr-name-input").forEach((input) => {
+      let subRecorded = false;
+      input.addEventListener("input", (e) => {
+        const liveOwner = getLiveOwner();
+        if (!liveOwner) return;
+        const el = e.target as HTMLInputElement;
+        const attrIdx = parseInt(el.getAttribute("data-attr-idx") || "0");
+        const childIdx = parseInt(el.getAttribute("data-child-idx") || "0");
+        const child = liveOwner.attributes[attrIdx]?.children?.[childIdx];
+        const newName = el.value.trim();
+        if (child && newName && child.id !== newName) {
+          if (!subRecorded) {
+            recordState();
+            subRecorded = true;
+          }
+          child.id = newName;
+          serializeAndSync(true);
+        }
+      });
+      input.addEventListener("blur", () => {
+        subRecorded = false;
+      });
+    });
+
+    inspectorContent.querySelectorAll(".btn-add-subattr").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        const liveOwner = getLiveOwner();
+        if (!liveOwner) return;
+        const attrIdx = parseInt((e.target as HTMLButtonElement).getAttribute("data-attr-idx") || "0");
+        const target = liveOwner.attributes[attrIdx];
+        if (!target) return;
+        recordState();
+        target.isComposite = true;
+        if (!target.children) target.children = [];
+        target.children.push(createChildAttribute(target));
+        serializeAndSync();
+      });
+    });
+
+    inspectorContent.querySelectorAll(".btn-delete-subattr").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        const liveOwner = getLiveOwner();
+        if (!liveOwner) return;
+        const el = e.target as HTMLButtonElement;
+        const attrIdx = parseInt(el.getAttribute("data-attr-idx") || "0");
+        const childIdx = parseInt(el.getAttribute("data-child-idx") || "0");
+        const target = liveOwner.attributes[attrIdx];
+        if (!target || !target.children) return;
+        recordState();
+        target.children.splice(childIdx, 1);
+        if (target.children.length === 0) {
+          target.isComposite = false;
+        }
+        serializeAndSync();
+      });
+    });
+
+    inspectorContent.querySelectorAll(".btn-delete-attr").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        const liveOwner = getLiveOwner();
+        if (!liveOwner) return;
+        recordState();
+        const idx = parseInt((e.target as HTMLButtonElement).getAttribute("data-index") || "0");
+        liveOwner.attributes.splice(idx, 1);
+        serializeAndSync();
+      });
+    });
+  }
+
   function renderInspector() {
     inspectorContent.innerHTML = "";
     const t = getTranslation().inspector as any;
@@ -2880,36 +3185,15 @@ document.addEventListener("DOMContentLoaded", () => {
     // A. Inspector for Nodes (Entity, Relationship, Specialization, Attribute)
     if (selectedId && selectedType) {
       if (selectedType === "entity" || selectedType === "weak_entity") {
-        const ent = parsedAST.entities.find((e: any) => e.id === selectedId);
+        let currentEntityId = selectedId;
+        const getLiveEntity = () => parsedAST?.entities?.find((e: any) => e.id === currentEntityId);
+        const ent = getLiveEntity();
         if (!ent) return;
-
-        let attributesHTML = ent.attributes.map((a: Attribute, idx: number) => {
-          return `
-            <div class="inspector-group" style="padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; margin-bottom: 8px; background: rgba(255,255,255,0.01);">
-              <div class="inspector-row">
-                <input type="text" class="attr-name-input" data-index="${idx}" value="${a.id}" style="flex: 1;" />
-                <button class="btn btn-sm btn-delete-attr" data-index="${idx}" style="color: var(--error); border-color: rgba(239,68,68,0.3); background: rgba(239,68,68,0.05);">✕</button>
-              </div>
-              <label class="inspector-checkbox">
-                <input type="checkbox" class="attr-key-checkbox" data-index="${idx}" ${a.isKey ? "checked" : ""} /> ${t.primaryKey}
-              </label>
-              <label class="inspector-checkbox">
-                <input type="checkbox" class="attr-weak-checkbox" data-index="${idx}" ${a.isWeakKey ? "checked" : ""} /> ${t.partialKey}
-              </label>
-              <label class="inspector-checkbox">
-                <input type="checkbox" class="attr-multi-checkbox" data-index="${idx}" ${a.isMultivalued ? "checked" : ""} /> ${t.multivalued}
-              </label>
-              <label class="inspector-checkbox">
-                <input type="checkbox" class="attr-derived-checkbox" data-index="${idx}" ${a.isDerived ? "checked" : ""} /> ${t.derived}
-              </label>
-            </div>
-          `;
-        }).join("");
 
         inspectorContent.innerHTML = `
           <div class="inspector-group">
             <label>${t.name}</label>
-            <input type="text" id="node-name" value="${ent.id}" />
+            <input type="text" id="node-name" value="${escapeAttr(ent.id)}" />
           </div>
           <div class="inspector-group">
             <label class="inspector-checkbox">
@@ -2917,203 +3201,144 @@ document.addEventListener("DOMContentLoaded", () => {
             </label>
           </div>
           <div class="tool-divider" style="margin: 10px 0;"></div>
-          <div class="inspector-group">
-            <label>${t.attributes}</label>
-            <div id="inspector-attrs" style="max-height: 250px; overflow-y: auto; margin-bottom: 8px;">
-              ${attributesHTML || `<p style="font-size: 12px; color: var(--color-muted); text-align: center; margin: 10px 0;">${t.noAttributes}</p>`}
-            </div>
-            <button id="btn-add-attr-panel" class="btn btn-sm btn-primary">${t.addAttribute}</button>
-          </div>
+          ${buildOwnerAttributesSectionHTML(ent.attributes || [], true, t)}
           <div class="tool-divider" style="margin: 15px 0;"></div>
           <button id="btn-delete-node" class="btn btn-sm" style="color: var(--error); border-color: rgba(239,68,68,0.4); background: rgba(239,68,68,0.05); width: 100%;">${t.deleteEntity}</button>
         `;
 
-        // Bind events for Entity Inspector (renaming inputs update with key input directly)
+        // Bind events for Entity Inspector (always query live parsedAST to prevent stale references)
         const nameInput = document.getElementById("node-name") as HTMLInputElement;
+        let entityNameRecorded = false;
         nameInput.addEventListener("input", () => {
-          const oldId = ent.id;
+          const liveEnt = getLiveEntity();
+          if (!liveEnt) return;
+          const oldId = liveEnt.id;
           const newId = nameInput.value.trim();
-          if (newId && newId !== oldId) {
+          if (!newId || newId === oldId) return;
+          if (parsedAST.entities.some((e: any) => e !== liveEnt && e.id === newId)) return;
+
+          if (!entityNameRecorded) {
             recordState();
-            ent.id = newId;
-            parsedAST.connections.forEach((c: any) => {
-              if (c.from === oldId) c.from = newId;
-              if (c.to === oldId) c.to = newId;
-            });
-            parsedAST.specializations.forEach((s: any) => {
-              if (s.superclass === oldId) s.superclass = newId;
-              const subIdx = s.subclasses.indexOf(oldId);
-              if (subIdx !== -1) s.subclasses[subIdx] = newId;
-            });
-            selectedId = newId;
-            serializeAndSync(true); // Skip rebuilding properties to maintain keyboard focus
+            entityNameRecorded = true;
           }
+          liveEnt.id = newId;
+          parsedAST.connections.forEach((c: any) => {
+            if (c.from === oldId) c.from = newId;
+            if (c.to === oldId) c.to = newId;
+          });
+          parsedAST.specializations.forEach((s: any) => {
+            if (s.superclass === oldId) s.superclass = newId;
+            const subIdx = s.subclasses.indexOf(oldId);
+            if (subIdx !== -1) s.subclasses[subIdx] = newId;
+          });
+          selectedIds.delete(oldId);
+          selectedIds.add(newId);
+          currentEntityId = newId;
+          selectedId = newId;
+          serializeAndSync(true); // Skip rebuilding properties to maintain keyboard focus
+        });
+        nameInput.addEventListener("blur", () => {
+          entityNameRecorded = false;
         });
 
         const weakChk = document.getElementById("entity-weak-chk") as HTMLInputElement;
         weakChk.addEventListener("change", () => {
+          const liveEnt = getLiveEntity();
+          if (!liveEnt) return;
           recordState();
-          ent.isWeak = weakChk.checked;
+          liveEnt.isWeak = weakChk.checked;
+          selectedType = liveEnt.isWeak ? "weak_entity" : "entity";
           serializeAndSync();
         });
 
-        document.getElementById("btn-add-attr-panel")?.addEventListener("click", () => {
-          recordState();
-          const uniqueNum = Date.now().toString().slice(-3);
-          const initialOffset = computeInitialAttributeOffset(ent, parsedAST);
-          ent.attributes.push({
-            id: `attr_${uniqueNum}`,
-            isKey: false,
-            isWeakKey: false,
-            isMultivalued: false,
-            isDerived: false,
-            isComposite: false,
-            children: [],
-            offset: initialOffset,
-            style: null
-          });
-          serializeAndSync();
-        });
-
-        inspectorContent.querySelectorAll(".attr-name-input").forEach(input => {
-          input.addEventListener("input", (e) => {
-            const idx = parseInt((e.target as HTMLInputElement).getAttribute("data-index") || "0");
-            const newName = (e.target as HTMLInputElement).value.trim();
-            if (newName) {
-              recordState();
-              ent.attributes[idx].id = newName;
-              serializeAndSync(true);
-            }
-          });
-        });
-
-        inspectorContent.querySelectorAll(".attr-key-checkbox").forEach(chk => {
-          chk.addEventListener("change", (e) => {
-            recordState();
-            const idx = parseInt((e.target as HTMLInputElement).getAttribute("data-index") || "0");
-            ent.attributes[idx].isKey = (e.target as HTMLInputElement).checked;
-            if (ent.attributes[idx].isKey) {
-              ent.attributes[idx].isWeakKey = false;
-              ent.attributes[idx].isMultivalued = false;
-              ent.attributes[idx].isDerived = false;
-            }
-            serializeAndSync();
-          });
-        });
-
-        inspectorContent.querySelectorAll(".attr-weak-checkbox").forEach(chk => {
-          chk.addEventListener("change", (e) => {
-            recordState();
-            const idx = parseInt((e.target as HTMLInputElement).getAttribute("data-index") || "0");
-            ent.attributes[idx].isWeakKey = (e.target as HTMLInputElement).checked;
-            if (ent.attributes[idx].isWeakKey) {
-              ent.attributes[idx].isKey = false;
-              ent.attributes[idx].isMultivalued = false;
-              ent.attributes[idx].isDerived = false;
-            }
-            serializeAndSync();
-          });
-        });
-
-        inspectorContent.querySelectorAll(".attr-multi-checkbox").forEach(chk => {
-          chk.addEventListener("change", (e) => {
-            recordState();
-            const idx = parseInt((e.target as HTMLInputElement).getAttribute("data-index") || "0");
-            ent.attributes[idx].isMultivalued = (e.target as HTMLInputElement).checked;
-            if (ent.attributes[idx].isMultivalued) {
-              ent.attributes[idx].isKey = false;
-              ent.attributes[idx].isWeakKey = false;
-              ent.attributes[idx].isDerived = false;
-            }
-            serializeAndSync();
-          });
-        });
-
-        inspectorContent.querySelectorAll(".attr-derived-checkbox").forEach(chk => {
-          chk.addEventListener("change", (e) => {
-            recordState();
-            const idx = parseInt((e.target as HTMLInputElement).getAttribute("data-index") || "0");
-            ent.attributes[idx].isDerived = (e.target as HTMLInputElement).checked;
-            if (ent.attributes[idx].isDerived) {
-              ent.attributes[idx].isKey = false;
-              ent.attributes[idx].isWeakKey = false;
-              ent.attributes[idx].isMultivalued = false;
-            }
-            serializeAndSync();
-          });
-        });
-
-        inspectorContent.querySelectorAll(".btn-delete-attr").forEach(btn => {
-          btn.addEventListener("click", (e) => {
-            recordState();
-            const idx = parseInt((e.target as HTMLButtonElement).getAttribute("data-index") || "0");
-            ent.attributes.splice(idx, 1);
-            serializeAndSync();
-          });
-        });
+        bindOwnerAttributesSectionEvents(getLiveEntity);
 
         document.getElementById("btn-delete-node")?.addEventListener("click", () => {
           recordState();
-          parsedAST.entities = parsedAST.entities.filter((e: any) => e.id !== selectedId);
-          parsedAST.connections = parsedAST.connections.filter((c: any) => c.from !== selectedId && c.to !== selectedId);
-          parsedAST.specializations = parsedAST.specializations.filter((s: any) => s.superclass !== selectedId && !s.subclasses.includes(selectedId));
+          parsedAST.entities = parsedAST.entities.filter((e: any) => e.id !== currentEntityId);
+          parsedAST.connections = parsedAST.connections.filter((c: any) => c.from !== currentEntityId && c.to !== currentEntityId);
+          parsedAST.specializations = parsedAST.specializations.filter((s: any) => s.superclass !== currentEntityId && !s.subclasses.includes(currentEntityId));
           clearSelection();
           serializeAndSync();
         });
       }
 
       if (selectedType === "relationship" || selectedType === "identifying_relationship") {
-        const rel = parsedAST.relationships.find((r: any) => r.id === selectedId);
+        let currentRelId = selectedId;
+        const getLiveRel = () => parsedAST?.relationships?.find((r: any) => r.id === currentRelId);
+        const rel = getLiveRel();
         if (!rel) return;
 
         inspectorContent.innerHTML = `
           <div class="inspector-group">
             <label>${t.name}</label>
-            <input type="text" id="node-name" value="${rel.id}" />
+            <input type="text" id="node-name" value="${escapeAttr(rel.id)}" />
           </div>
           <div class="inspector-group">
             <label class="inspector-checkbox">
               <input type="checkbox" id="rel-ident-chk" ${rel.isIdentifying ? "checked" : ""} /> ${t.identifyingRel}
             </label>
           </div>
+          <div class="tool-divider" style="margin: 10px 0;"></div>
+          ${buildOwnerAttributesSectionHTML(rel.attributes || [], false, t)}
           <div class="tool-divider" style="margin: 15px 0;"></div>
           <button id="btn-delete-node" class="btn btn-sm" style="color: var(--error); border-color: rgba(239,68,68,0.4); background: rgba(239,68,68,0.05); width: 100%;">${t.deleteRelationship}</button>
         `;
 
         const nameInput = document.getElementById("node-name") as HTMLInputElement;
+        let relNameRecorded = false;
         nameInput.addEventListener("input", () => {
-          const oldId = rel.id;
+          const liveRel = getLiveRel();
+          if (!liveRel) return;
+          const oldId = liveRel.id;
           const newId = nameInput.value.trim();
-          if (newId && newId !== oldId) {
+          if (!newId || newId === oldId) return;
+          if (parsedAST.relationships.some((r: any) => r !== liveRel && r.id === newId)) return;
+
+          if (!relNameRecorded) {
             recordState();
-            rel.id = newId;
-            parsedAST.connections.forEach((c: any) => {
-              if (c.from === oldId) c.from = newId;
-              if (c.to === oldId) c.to = newId;
-            });
-            selectedId = newId;
-            serializeAndSync(true);
+            relNameRecorded = true;
           }
+          liveRel.id = newId;
+          parsedAST.connections.forEach((c: any) => {
+            if (c.from === oldId) c.from = newId;
+            if (c.to === oldId) c.to = newId;
+          });
+          selectedIds.delete(oldId);
+          selectedIds.add(newId);
+          currentRelId = newId;
+          selectedId = newId;
+          serializeAndSync(true);
+        });
+        nameInput.addEventListener("blur", () => {
+          relNameRecorded = false;
         });
 
         const identChk = document.getElementById("rel-ident-chk") as HTMLInputElement;
         identChk.addEventListener("change", () => {
+          const liveRel = getLiveRel();
+          if (!liveRel) return;
           recordState();
-          rel.isIdentifying = identChk.checked;
+          liveRel.isIdentifying = identChk.checked;
+          selectedType = liveRel.isIdentifying ? "identifying_relationship" : "relationship";
           serializeAndSync();
         });
 
+        bindOwnerAttributesSectionEvents(getLiveRel);
+
         document.getElementById("btn-delete-node")?.addEventListener("click", () => {
           recordState();
-          parsedAST.relationships = parsedAST.relationships.filter((r: any) => r.id !== selectedId);
-          parsedAST.connections = parsedAST.connections.filter((c: any) => c.from !== selectedId && c.to !== selectedId);
+          parsedAST.relationships = parsedAST.relationships.filter((r: any) => r.id !== currentRelId);
+          parsedAST.connections = parsedAST.connections.filter((c: any) => c.from !== currentRelId && c.to !== currentRelId);
           clearSelection();
           serializeAndSync();
         });
       }
 
       if (selectedType === "specialization") {
-        const spec = parsedAST.specializations.find((s: any) => s.id === selectedId);
+        let currentSpecId = selectedId;
+        const getLiveSpec = () => parsedAST?.specializations?.find((s: any) => s.id === currentSpecId);
+        const spec = getLiveSpec();
         if (!spec) return;
 
         // Superclass list dropdown
@@ -3123,7 +3348,7 @@ document.addEventListener("DOMContentLoaded", () => {
           <option value="" ${emptySelected}>${t.none}</option>
           ${parsedAST.entities.map((ent: any) => {
             const isSelected = ent.id === spec.superclass ? "selected" : "";
-            return `<option value="${ent.id}" ${isSelected}>${ent.id}</option>`;
+            return `<option value="${escapeAttr(ent.id)}" ${isSelected}>${escapeHtml(ent.id)}</option>`;
           }).join("")}
         `;
 
@@ -3133,7 +3358,7 @@ document.addEventListener("DOMContentLoaded", () => {
           const isChecked = spec.subclasses.includes(ent.id) ? "checked" : "";
           return `
             <label class="inspector-checkbox">
-              <input type="checkbox" class="spec-subclass-chk" value="${ent.id}" ${isChecked} /> ${ent.id}
+              <input type="checkbox" class="spec-subclass-chk" value="${escapeAttr(ent.id)}" ${isChecked} /> ${escapeHtml(ent.id)}
             </label>
           `;
         }).join("");
@@ -3141,7 +3366,7 @@ document.addEventListener("DOMContentLoaded", () => {
         inspectorContent.innerHTML = `
           <div class="inspector-group">
             <label>${t.name}</label>
-            <input type="text" id="node-name" value="${spec.id}" />
+            <input type="text" id="node-name" value="${escapeAttr(spec.id)}" />
           </div>
           <div class="inspector-group">
             <label>${t.disjunctionConstraint}</label>
@@ -3174,43 +3399,64 @@ document.addEventListener("DOMContentLoaded", () => {
         `;
 
         const nameInput = document.getElementById("node-name") as HTMLInputElement;
+        let specNameRecorded = false;
         nameInput.addEventListener("input", () => {
-          const oldId = spec.id;
+          const liveSpec = getLiveSpec();
+          if (!liveSpec) return;
+          const oldId = liveSpec.id;
           const newId = nameInput.value.trim();
-          if (newId && newId !== oldId) {
+          if (!newId || newId === oldId) return;
+          if (parsedAST.specializations.some((s: any) => s !== liveSpec && s.id === newId)) return;
+
+          if (!specNameRecorded) {
             recordState();
-            spec.id = newId;
-            parsedAST.connections.forEach((c: any) => {
-              if (c.from === oldId) c.from = newId;
-              if (c.to === oldId) c.to = newId;
-            });
-            selectedId = newId;
-            serializeAndSync(true);
+            specNameRecorded = true;
           }
+          liveSpec.id = newId;
+          parsedAST.connections.forEach((c: any) => {
+            if (c.from === oldId) c.from = newId;
+            if (c.to === oldId) c.to = newId;
+          });
+          selectedIds.delete(oldId);
+          selectedIds.add(newId);
+          currentSpecId = newId;
+          selectedId = newId;
+          serializeAndSync(true);
+        });
+        nameInput.addEventListener("blur", () => {
+          specNameRecorded = false;
         });
 
         document.getElementById("spec-type-select")?.addEventListener("change", (e) => {
+          const liveSpec = getLiveSpec();
+          if (!liveSpec) return;
           recordState();
-          spec.type = (e.target as HTMLSelectElement).value;
+          liveSpec.type = (e.target as HTMLSelectElement).value;
           serializeAndSync();
         });
 
         document.getElementById("spec-part-select")?.addEventListener("change", (e) => {
+          const liveSpec = getLiveSpec();
+          if (!liveSpec) return;
           recordState();
-          spec.participation = (e.target as HTMLSelectElement).value;
+          liveSpec.participation = (e.target as HTMLSelectElement).value;
           serializeAndSync();
         });
 
         document.getElementById("spec-superclass-select")?.addEventListener("change", (e) => {
+          const liveSpec = getLiveSpec();
+          if (!liveSpec) return;
           recordState();
-          spec.superclass = (e.target as HTMLSelectElement).value;
+          liveSpec.superclass = (e.target as HTMLSelectElement).value;
           // Clean subclasses checklist (superclass cannot be subclass)
-          spec.subclasses = spec.subclasses.filter((sub: string) => sub !== spec.superclass);
+          liveSpec.subclasses = liveSpec.subclasses.filter((sub: string) => sub !== liveSpec.superclass);
           serializeAndSync();
         });
 
         inspectorContent.querySelectorAll(".spec-subclass-chk").forEach(chk => {
           chk.addEventListener("change", () => {
+            const liveSpec = getLiveSpec();
+            if (!liveSpec) return;
             recordState();
             const updatedSubs: string[] = [];
             inspectorContent.querySelectorAll(".spec-subclass-chk").forEach(c => {
@@ -3218,124 +3464,249 @@ document.addEventListener("DOMContentLoaded", () => {
                 updatedSubs.push((c as HTMLInputElement).value);
               }
             });
-            spec.subclasses = updatedSubs;
+            liveSpec.subclasses = updatedSubs;
             serializeAndSync();
           });
         });
 
         document.getElementById("btn-delete-node")?.addEventListener("click", () => {
           recordState();
-          parsedAST.specializations = parsedAST.specializations.filter((s: any) => s.id !== selectedId);
-          parsedAST.connections = parsedAST.connections.filter((c: any) => c.from !== selectedId && c.to !== selectedId);
+          parsedAST.specializations = parsedAST.specializations.filter((s: any) => s.id !== currentSpecId);
+          parsedAST.connections = parsedAST.connections.filter((c: any) => c.from !== currentSpecId && c.to !== currentSpecId);
           clearSelection();
           serializeAndSync();
         });
       }
 
       if (selectedType === "attribute") {
-        const attrInfo = findAttributeByNodeId(selectedId);
+        let currentAttrNodeId = selectedId;
+        const getLiveAttrInfo = () => findAttributeByNodeId(currentAttrNodeId);
+        const attrInfo = getLiveAttrInfo();
         if (!attrInfo) return;
         const attr = attrInfo.attr;
-        const parentId = attrInfo.parentNodeId;
+        const isChildAttr = Boolean(attrInfo.parentAttr);
+        const isEntityOwner = parsedAST?.entities?.some((e: any) => e === attrInfo.parentEntityOrRel);
 
-        inspectorContent.innerHTML = `
-          <div class="inspector-group">
-            <label>${t.name}</label>
-            <input type="text" id="node-name" value="${attr.id}" />
+        const subAttrsSection =
+          !isChildAttr && attr.isComposite
+            ? `
+          <div class="composite-subattrs-box">
+            <span class="composite-subattrs-label">${escapeHtml(t.subAttributes || "Sub-atributos")} (${attr.children?.length || 0})</span>
+            ${(attr.children || [])
+              .map(
+                (child, cIdx) => `
+              <div class="composite-subattr-row">
+                <input type="text" class="attr-sub-name-input" data-child-idx="${cIdx}" value="${escapeAttr(child.id)}" placeholder="${escapeAttr(t.subAttrPlaceholder || "ex: rua, cidade")}" />
+                <button type="button" class="btn btn-sm btn-del-attr-sub" data-child-idx="${cIdx}" style="color: var(--error); border-color: rgba(239,68,68,0.3); background: rgba(239,68,68,0.05);">✕</button>
+              </div>`
+              )
+              .join("")}
+            <button type="button" id="btn-add-attr-sub" class="btn btn-sm" style="width: 100%;">${escapeHtml(t.addSubAttribute || "+ Sub-atributo")}</button>
           </div>
+        `
+            : "";
+
+        const constraintsHtml = isChildAttr
+          ? ""
+          : `
           <div class="inspector-group">
             <label>${t.constraints}</label>
+            ${
+              isEntityOwner
+                ? `
             <label class="inspector-checkbox">
               <input type="checkbox" id="attr-key-chk" ${attr.isKey ? "checked" : ""} /> ${t.primaryKey}
             </label>
             <label class="inspector-checkbox">
               <input type="checkbox" id="attr-weak-chk" ${attr.isWeakKey ? "checked" : ""} /> ${t.partialKey}
-            </label>
+            </label>`
+                : ""
+            }
             <label class="inspector-checkbox">
               <input type="checkbox" id="attr-multi-chk" ${attr.isMultivalued ? "checked" : ""} /> ${t.multivalued}
             </label>
             <label class="inspector-checkbox">
               <input type="checkbox" id="attr-derived-chk" ${attr.isDerived ? "checked" : ""} /> ${t.derived}
             </label>
+            <label class="inspector-checkbox">
+              <input type="checkbox" id="attr-composite-chk" ${attr.isComposite ? "checked" : ""} /> ${t.composite || "Composto (⑂)"}
+            </label>
+            ${subAttrsSection}
           </div>
+        `;
+
+        inspectorContent.innerHTML = `
+          <div class="inspector-group">
+            <label>${t.name}</label>
+            <input type="text" id="node-name" value="${escapeAttr(attr.id)}" />
+          </div>
+          ${constraintsHtml}
           <div class="tool-divider" style="margin: 15px 0;"></div>
-          <button id="btn-delete-node" class="btn btn-sm" style="color: var(--error); border-color: rgba(239,68,68,0.4); background: rgba(239,68,68,0.05); width: 100%;">${t.deleteAttribute}</button>
+          <button id="btn-delete-node" class="btn btn-sm" style="color: var(--error); border-color: rgba(239,68,68,0.4); background: rgba(239,68,68,0.05); width: 100%;">${isChildAttr ? (t.deleteSubAttribute || t.deleteAttribute) : t.deleteAttribute}</button>
         `;
 
         const nameInput = document.getElementById("node-name") as HTMLInputElement;
+        let attrNameRecorded = false;
         nameInput.addEventListener("input", () => {
+          const liveInfo = getLiveAttrInfo();
+          if (!liveInfo) return;
           const newName = nameInput.value.trim();
-          if (newName && attr) {
+          if (!newName || newName === liveInfo.attr.id) return;
+
+          if (!attrNameRecorded) {
             recordState();
-            attr.id = newName;
-            // Update selected qualified ID
-            selectedId = `${parentId}_attr_${newName}`;
-            serializeAndSync(true);
+            attrNameRecorded = true;
           }
+          liveInfo.attr.id = newName;
+          const nextNodeId = liveInfo.parentAttr
+            ? `${liveInfo.parentNodeId}_child_${newName}`
+            : `${liveInfo.parentNodeId}_attr_${newName}`;
+          selectedIds.delete(currentAttrNodeId);
+          selectedIds.add(nextNodeId);
+          currentAttrNodeId = nextNodeId;
+          selectedId = nextNodeId;
+          serializeAndSync(true);
+        });
+        nameInput.addEventListener("blur", () => {
+          attrNameRecorded = false;
         });
 
-        const keyChk = document.getElementById("attr-key-chk") as HTMLInputElement;
-        keyChk.addEventListener("change", () => {
-          if (attr) {
-            recordState();
-            attr.isKey = keyChk.checked;
-            if (attr.isKey) {
-              attr.isWeakKey = false;
-              attr.isMultivalued = false;
-              attr.isDerived = false;
-            }
-            serializeAndSync();
+        const keyChk = document.getElementById("attr-key-chk") as HTMLInputElement | null;
+        keyChk?.addEventListener("change", () => {
+          const liveInfo = getLiveAttrInfo();
+          if (!liveInfo) return;
+          recordState();
+          liveInfo.attr.isKey = keyChk.checked;
+          if (liveInfo.attr.isKey) {
+            liveInfo.attr.isWeakKey = false;
+            liveInfo.attr.isMultivalued = false;
+            liveInfo.attr.isDerived = false;
+            liveInfo.attr.isComposite = false;
           }
+          serializeAndSync();
         });
 
-        const weakChk = document.getElementById("attr-weak-chk") as HTMLInputElement;
-        weakChk.addEventListener("change", () => {
-          if (attr) {
-            recordState();
-            attr.isWeakKey = weakChk.checked;
-            if (attr.isWeakKey) {
-              attr.isKey = false;
-              attr.isMultivalued = false;
-              attr.isDerived = false;
-            }
-            serializeAndSync();
+        const weakChk = document.getElementById("attr-weak-chk") as HTMLInputElement | null;
+        weakChk?.addEventListener("change", () => {
+          const liveInfo = getLiveAttrInfo();
+          if (!liveInfo) return;
+          recordState();
+          liveInfo.attr.isWeakKey = weakChk.checked;
+          if (liveInfo.attr.isWeakKey) {
+            liveInfo.attr.isKey = false;
+            liveInfo.attr.isMultivalued = false;
+            liveInfo.attr.isDerived = false;
+            liveInfo.attr.isComposite = false;
           }
+          serializeAndSync();
         });
 
-        const multiChk = document.getElementById("attr-multi-chk") as HTMLInputElement;
-        multiChk.addEventListener("change", () => {
-          if (attr) {
-            recordState();
-            attr.isMultivalued = multiChk.checked;
-            if (attr.isMultivalued) {
-              attr.isKey = false;
-              attr.isWeakKey = false;
-              attr.isDerived = false;
-            }
-            serializeAndSync();
+        const multiChk = document.getElementById("attr-multi-chk") as HTMLInputElement | null;
+        multiChk?.addEventListener("change", () => {
+          const liveInfo = getLiveAttrInfo();
+          if (!liveInfo) return;
+          recordState();
+          liveInfo.attr.isMultivalued = multiChk.checked;
+          if (liveInfo.attr.isMultivalued) {
+            liveInfo.attr.isKey = false;
+            liveInfo.attr.isWeakKey = false;
+            liveInfo.attr.isDerived = false;
+            liveInfo.attr.isComposite = false;
           }
+          serializeAndSync();
         });
 
-        const derivedChk = document.getElementById("attr-derived-chk") as HTMLInputElement;
-        derivedChk.addEventListener("change", () => {
-          if (attr) {
+        const derivedChk = document.getElementById("attr-derived-chk") as HTMLInputElement | null;
+        derivedChk?.addEventListener("change", () => {
+          const liveInfo = getLiveAttrInfo();
+          if (!liveInfo) return;
+          recordState();
+          liveInfo.attr.isDerived = derivedChk.checked;
+          if (liveInfo.attr.isDerived) {
+            liveInfo.attr.isKey = false;
+            liveInfo.attr.isWeakKey = false;
+            liveInfo.attr.isMultivalued = false;
+            liveInfo.attr.isComposite = false;
+          }
+          serializeAndSync();
+        });
+
+        const compositeChk = document.getElementById("attr-composite-chk") as HTMLInputElement | null;
+        compositeChk?.addEventListener("change", () => {
+          const liveInfo = getLiveAttrInfo();
+          if (!liveInfo) return;
+          recordState();
+          liveInfo.attr.isComposite = compositeChk.checked;
+          if (liveInfo.attr.isComposite) {
+            liveInfo.attr.isKey = false;
+            liveInfo.attr.isWeakKey = false;
+            liveInfo.attr.isMultivalued = false;
+            liveInfo.attr.isDerived = false;
+            if (!liveInfo.attr.children || liveInfo.attr.children.length === 0) {
+              liveInfo.attr.children = [createChildAttribute(liveInfo.attr)];
+            }
+          }
+          serializeAndSync();
+        });
+
+        inspectorContent.querySelectorAll(".attr-sub-name-input").forEach((input) => {
+          let subRec = false;
+          input.addEventListener("input", (e) => {
+            const liveInfo = getLiveAttrInfo();
+            if (!liveInfo) return;
+            const el = e.target as HTMLInputElement;
+            const cIdx = parseInt(el.getAttribute("data-child-idx") || "0");
+            const child = liveInfo.attr.children?.[cIdx];
+            const newName = el.value.trim();
+            if (child && newName && child.id !== newName) {
+              if (!subRec) {
+                recordState();
+                subRec = true;
+              }
+              child.id = newName;
+              serializeAndSync(true);
+            }
+          });
+          input.addEventListener("blur", () => {
+            subRec = false;
+          });
+        });
+
+        document.getElementById("btn-add-attr-sub")?.addEventListener("click", () => {
+          const liveInfo = getLiveAttrInfo();
+          if (!liveInfo) return;
+          recordState();
+          liveInfo.attr.isComposite = true;
+          if (!liveInfo.attr.children) liveInfo.attr.children = [];
+          liveInfo.attr.children.push(createChildAttribute(liveInfo.attr));
+          serializeAndSync();
+        });
+
+        inspectorContent.querySelectorAll(".btn-del-attr-sub").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            const liveInfo = getLiveAttrInfo();
+            if (!liveInfo || !liveInfo.attr.children) return;
+            const cIdx = parseInt((e.target as HTMLButtonElement).getAttribute("data-child-idx") || "0");
             recordState();
-            attr.isDerived = derivedChk.checked;
-            if (attr.isDerived) {
-              attr.isKey = false;
-              attr.isWeakKey = false;
-              attr.isMultivalued = false;
+            liveInfo.attr.children.splice(cIdx, 1);
+            if (liveInfo.attr.children.length === 0) {
+              liveInfo.attr.isComposite = false;
             }
             serializeAndSync();
-          }
+          });
         });
 
         document.getElementById("btn-delete-node")?.addEventListener("click", () => {
+          const liveInfo = getLiveAttrInfo();
+          if (!liveInfo) return;
           recordState();
-          if (attrInfo.parentAttr && attrInfo.parentAttr.children) {
-            attrInfo.parentAttr.children = attrInfo.parentAttr.children.filter((c: any) => c.id !== attr.id);
-          } else if (attrInfo.parentEntityOrRel && attrInfo.parentEntityOrRel.attributes) {
-            attrInfo.parentEntityOrRel.attributes = attrInfo.parentEntityOrRel.attributes.filter((a: any) => a.id !== attr.id);
+          if (liveInfo.parentAttr && liveInfo.parentAttr.children) {
+            liveInfo.parentAttr.children = liveInfo.parentAttr.children.filter((c: any) => c.id !== liveInfo.attr.id);
+            if (liveInfo.parentAttr.children.length === 0) {
+              liveInfo.parentAttr.isComposite = false;
+            }
+          } else if (liveInfo.parentEntityOrRel && liveInfo.parentEntityOrRel.attributes) {
+            liveInfo.parentEntityOrRel.attributes = liveInfo.parentEntityOrRel.attributes.filter((a: any) => a.id !== liveInfo.attr.id);
           }
           clearSelection();
           serializeAndSync();
@@ -3343,7 +3714,11 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     } else if (selectedEdge) {
       // B. Inspector for Connections (Edges)
-      const conn = parsedAST.connections.find((c: any) => c.from === selectedEdge?.from && c.to === selectedEdge?.to);
+      const edgeFrom = selectedEdge.from;
+      const edgeTo = selectedEdge.to;
+      const getLiveConn = () =>
+        parsedAST?.connections?.find((c: any) => c.from === edgeFrom && c.to === edgeTo);
+      const conn = getLiveConn();
       if (!conn) return;
 
       const isMinMaxMode = parsedAST?.config?.notation === "minmax";
@@ -3397,49 +3772,63 @@ document.addEventListener("DOMContentLoaded", () => {
 
       inspectorContent.querySelectorAll(".minmax-preset-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
+          const liveConn = getLiveConn();
           const val = btn.getAttribute("data-card");
-          if (!val) return;
+          if (!liveConn || !val) return;
           recordState();
-          conn.cardinality = val;
-          conn.role = null;
-          conn.participation = "partial";
+          liveConn.cardinality = val;
+          liveConn.role = null;
+          liveConn.participation = "partial";
           serializeAndSync(false);
         });
       });
 
       const labelInput = document.getElementById("conn-label") as HTMLInputElement;
+      let connLabelRecorded = false;
       labelInput.addEventListener("input", () => {
+        const liveConn = getLiveConn();
+        if (!liveConn) return;
         const val = labelInput.value.trim();
-        recordState();
+        if (!connLabelRecorded) {
+          recordState();
+          connLabelRecorded = true;
+        }
         if (val === "") {
-          conn.cardinality = null;
-          conn.role = null;
+          liveConn.cardinality = null;
+          liveConn.role = null;
         } else if (/^[\dNM1:,\s()*]+$/i.test(val)) {
-          conn.cardinality = val;
-          conn.role = null;
+          liveConn.cardinality = val;
+          liveConn.role = null;
         } else {
-          conn.role = val;
-          conn.cardinality = null;
+          liveConn.role = val;
+          liveConn.cardinality = null;
         }
         serializeAndSync(true); // Skip properties inspector refresh to maintain focus
       });
+      labelInput.addEventListener("blur", () => {
+        connLabelRecorded = false;
+      });
 
       document.getElementById("conn-part-select")?.addEventListener("change", (e) => {
+        const liveConn = getLiveConn();
+        if (!liveConn) return;
         recordState();
-        conn.participation = (e.target as HTMLSelectElement).value;
+        liveConn.participation = (e.target as HTMLSelectElement).value;
         serializeAndSync();
       });
 
       document.getElementById("conn-dir-select")?.addEventListener("change", (e) => {
+        const liveConn = getLiveConn();
+        if (!liveConn) return;
         recordState();
         const val = (e.target as HTMLSelectElement).value;
-        conn.dir = val === "" ? null : val;
+        liveConn.dir = val === "" ? null : val;
         serializeAndSync();
       });
 
       document.getElementById("btn-delete-edge")?.addEventListener("click", () => {
         recordState();
-        parsedAST.connections = parsedAST.connections.filter((c: any) => !(c.from === selectedEdge?.from && c.to === selectedEdge?.to));
+        parsedAST.connections = parsedAST.connections.filter((c: any) => !(c.from === edgeFrom && c.to === edgeTo));
         clearSelection();
         serializeAndSync();
       });

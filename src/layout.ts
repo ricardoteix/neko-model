@@ -488,15 +488,18 @@ export class DagreRadialLayoutEngine implements LayoutEngine {
       // Reusable helper for composite children
       const placeCompositeChildren = (attr: Attribute, attrId: string, ax: number, ay: number, baseAngle: number) => {
         if (!attr.isComposite || attr.children.length === 0) return;
-        const childRadius = 80;
-        const startAngle = baseAngle - Math.PI * 0.35;
-        const sizeAngle = Math.PI * 0.7;
+        const count = attr.children.length;
+        const childRadius = count <= 3 ? 85 : Math.max(95, 70 + count * 16);
+        const sizeAngle = count <= 3
+          ? Math.PI * 0.7
+          : Math.min(Math.PI * 1.25, Math.PI * (0.55 + count * 0.14));
+        const startAngle = baseAngle - sizeAngle / 2;
 
-        for (let c = 0; c < attr.children.length; c++) {
+        for (let c = 0; c < count; c++) {
           const child = attr.children[c];
-          const childAngle = attr.children.length === 1
+          const childAngle = count === 1
             ? baseAngle
-            : startAngle + (sizeAngle * c) / (attr.children.length - 1);
+            : startAngle + (sizeAngle * c) / (count - 1);
 
           let cx = ax + childRadius * Math.cos(childAngle);
           let cy = ay + childRadius * Math.sin(childAngle);
