@@ -36,7 +36,10 @@ Try it right in your browser (no installation required): **[https://ricardoteix.
 
 ### Modeling Engines
 - **Conceptual Model (`chenER`)**: Bilingual declarative DSL (EN & PT-BR) for strong/weak entities, regular/identifying relationships, attributes (primary key, partial key, multivalued, derived, composite with visual editing and per-child manual positioning), specializations/generalizations (`disjoint`/`overlapping`, `partial`/`total`), and native support for Unicode identifiers (accents) and quoted names with spaces.
-- **Conceptual `(min, max)` & Classic Chen Notation**: Supports **`notation minmax`** (Playground & Guide default — look-across `(0, 1)`, `(1, 1)`, `(0, N)`, `(1, N)` single-line connections) and **`notation chen`** (`1`/`N`/`M` with double lines `==` for total participation), with lossless bidirectional conversion in the side inspector.
+- **Two Faithful Conceptual Schools (Heuser vs. Peter Chen) + Semantic Linter**:
+  - **`notation heuser`** *(Playground & Guide default; accepts `minmax` and `brmodelo` aliases)*: **Carlos Alberto Heuser (brModelo)** school with lollipop/circle attributes (`○` regular, `●` primary key, `◐` partial key, `(1,n)` multivalued, dashed stem for derived), single-border weak entities and identifying relationships with identifying edge marker, single-line (`--`) look-across `(min, max)` cardinalities, and locale-aware specialization triangle `(t, d)`/`(p, o)` (EN) or `(t, e)`/`(p, c)` (PT-BR).
+  - **`notation chen`**: **Peter Chen (Elmasri & Navathe)** school with ellipse attributes, double-border weak entities & identifying relationships, `1`/`N`/`M` with `--`/`==` participation lines, and specialization circle (`d`/`o`) with total superclass double line and `⊂` subset arcs.
+  - **Anti-hybrid protection**: live semantic linter with top-right canvas badge & one-click quick-fixes, contextual connection inspector separating Cardinality from Role, and confirmation modal summarizing changes when switching schools.
 - **Logical Relational Model (`logicalER` / `modeloLogico`)**: Tables with typed columns, visual constraint badges (`PK`, `FK`, `NN`, `UQ`), inline SQL dialect directive (`dialect postgresql | mysql | sqlite`) with DBMS-specific type suggestions, identifying (solid) and non-identifying (dashed) relationships, supporting **Crow's Foot**, **Numeric `(1,1)` / `(0,n)`**, or **Both** notations simultaneously (default).
 - **Automatic Foreign Key Creation**: Dragging a connection port from Table A to Table B on the logical canvas creates the relationship and automatically appends the corresponding `FK` column derived from Table A's `PK`.
 - **Sticky Notes & Annotations (`note` / `nota`)**: Folded-corner visual notes with a default light-yellow background (`#fef9c3`), customizable pastel swatches, multiline text, and **dotted annotation links** to any element in both modes.
@@ -85,7 +88,7 @@ Conceptual diagrams start with the `chenER` header and accept line comments usin
 | Concept | English (EN) | Portuguese (PT-BR) |
 | :--- | :--- | :--- |
 | Theme config | `theme` | `tema` |
-| Cardinality notation | `notation` (`minmax` \| `chen`) | `notacao` (`minmax` \| `chen`) |
+| Conceptual school / notation | `notation` (`heuser` \| `chen`; aliases: `minmax`, `brmodelo`) | `notacao` (`heuser` \| `chen`; aliases: `minmax`, `brmodelo`) |
 | Attribute layout | `attribute_layout` | `layout_atributos` |
 | Strong / weak entity | `entity` / `weak_entity` | `entidade` / `entidade_fraca` |
 | Regular / identifying relationship | `relationship` / `identifying_relationship` | `relacionamento` / `relacionamento_identificador` |
@@ -96,10 +99,10 @@ Conceptual diagrams start with the `chenER` header and accept line comments usin
 ### Complete Example (`chenER`)
 
 ```chenER
-// Conceptual Order Model (Min-Max Notation)
+// Conceptual Order Model (Carlos Alberto Heuser / brModelo School)
 chenER
 theme default                 // Options: default, dark, forest, neutral
-notation minmax               // Options: minmax (Playground default) or chen
+notation heuser               // Options: heuser (default; aliases minmax/brmodelo) or chen
 attribute_layout manual       // Options: manual (default), default, zigzag, classic
 
 entity Customer [pos: 180, 220] {
@@ -138,7 +141,7 @@ entity Company [pos: 280, 560] {
 }
 ```
 
-> **`minmax` vs `chen` notation:** Under `minmax` (Heuser / Elmasri look-across), all relationship links use single lines (`--`) with `(min, max)` pairs such as `(0, 1)`, `(1, 1)`, `(0, N)`, or `(1, N)`. If you prefer classic Chen (`notation chen`), use single cardinalities (`1`, `N`, `M`) with `--` (partial participation) or `==` (total participation / double line). In the Playground you can switch notations in **Canvas Properties** with automatic lossless conversion.
+> **`heuser` vs `chen` school:** Under `heuser` (Carlos Alberto Heuser / brModelo — aliases `minmax` and `brmodelo`), attributes render as circles (`●`/`○`/`◐`), weak entities use single borders with an identifying marker, specializations use triangles `(t, d)`/`(p, o)` (or `(t, e)`/`(p, c)` in PT-BR), and all relationship links use single lines (`--`) with `(min, max)` pairs. Under `chen` (Peter Chen / Elmasri & Navathe), attributes render as ellipses, weak entities use double borders, specializations use `d`/`o` circles with `⊂` subset arcs, and connections use `1`/`N`/`M` with `--`/`==`. The Playground includes a live **Semantic Linter** popover (with one-click quick-fixes) and a **confirmation modal** when switching schools to prevent hybrid diagrams.
 
 ### Identifiers, Positioning & Styling in Conceptual Mode
 - **Unicode & quoted identifiers**: accented letters work directly unquoted (`número`, `endereço`, `Código`); multi-word names with spaces can be double-quoted (`"Order Date"`).
@@ -351,7 +354,7 @@ import {
 
 const conceptualCode = `
 chenER
-notation minmax
+notation heuser
 entity Customer {
   id key
   name

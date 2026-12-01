@@ -36,7 +36,10 @@ Acesse diretamente no navegador (sem instalação): **[https://ricardoteix.githu
 
 ### Motores de Modelagem
 - **Modelo Conceitual (`chenER`)**: Sintaxe declarativa bilíngue (PT-BR e EN) para entidades fortes/fracas, relacionamentos comuns/identificadores, atributos (chave, parcial, multivalorado, derivado, composto com edição visual e posicionamento manual por sub-atributo), especializações/generalizações (`disjunta`/`sobreposta`, `parcial`/`total`) e suporte nativo a identificadores Unicode (acentos) e nomes com espaços entre aspas.
-- **Notação Conceitual `(min, max)` e Chen Clássica**: Suporta **`notacao minmax`** (padrão no Playground e Guia — cardinalidade look-across `(0, 1)`, `(1, 1)`, `(0, N)`, `(1, N)` em linhas simples) e **`notacao chen`** (`1`/`N`/`M` com linhas duplas `==` para participação total), com conversão bidirecional sem perda no painel lateral.
+- **Duas Escolas Conceituais Fiéis (Heuser vs. Peter Chen) + Linter Semântico**:
+  - **`notacao heuser`** *(padrão no Playground e Guia; aceita aliases `minmax` e `brmodelo`)*: escola **Carlos Alberto Heuser (brModelo)** com atributos em bolinhas (`○` comum, `●` chave, `◐` chave parcial, `(1,n)` multivalorado, traço tracejado para derivado), entidades fracas e relacionamentos identificadores sem borda dupla (com marcador identificador), cardinalidades look-across `(min, max)` em linha simples (`--`) e triângulo de especialização `(t, e)`/`(p, c)` (PT-BR) ou `(t, d)`/`(p, o)` (EN).
+  - **`notacao chen`**: escola **Peter Chen (Elmasri & Navathe)** com elipses, retângulo/losango duplos, `1`/`N`/`M` + participação por linha (`--`/`==`) e círculo de especialização (`d`/`o`) com linha dupla na superclasse total e arcos `⊂` nas subclasses.
+  - **Proteção contra diagramas híbridos**: validador semântico em tempo real com badge flutuante no canvas e correção em 1 clique, inspetor contextual separando Cardinalidade de Papel (`role`) e modal de confirmação ao converter entre escolas.
 - **Modelo Lógico Relacional (`modeloLogico` / `logicalER`)**: Tabelas com colunas tipadas, badges visuais (`PK`, `FK`, `NN`, `UQ`), diretiva de dialeto SQL (`dialeto postgresql | mysql | sqlite`) com sugestões de tipos por SGBD, relacionamentos identificadores (linha sólida) e não-identificadores (linha tracejada), com suporte a **Pé-de-Galinha (Crow's Foot)**, **Numérica `(1,1)` / `(0,n)`** (estilo brModelo/Heuser) ou **Ambos** simultaneamente (padrão).
 - **Criação Automática de FK**: Ao arrastar uma ligação entre duas tabelas no canvas lógico, o editor cria o relacionamento e já adiciona automaticamente a coluna `FK` baseada na `PK` da tabela de origem.
 - **Notas / Anotações (`nota` / `note`)**: Post-its visuais com fundo amarelo claro padrão (`#fef9c3`), paleta pastel personalizável, suporte a múltiplas linhas e **ligações pontilhadas** com qualquer elemento em ambos os modelos.
@@ -85,7 +88,7 @@ Os diagramas conceituais iniciam com o cabeçalho `chenER` e aceitam comentário
 | Conceito | Português (PT-BR) | Inglês (EN) |
 | :--- | :--- | :--- |
 | Configuração de tema | `tema` | `theme` |
-| Notação de cardinalidade | `notacao` (`minmax` \| `chen`) | `notation` (`minmax` \| `chen`) |
+| Notação / Escola conceitual | `notacao` (`heuser` \| `chen`; aliases: `minmax`, `brmodelo`) | `notation` (`heuser` \| `chen`; aliases: `minmax`, `brmodelo`) |
 | Layout de atributos | `layout_atributos` | `attribute_layout` |
 | Entidade forte / fraca | `entidade` / `entidade_fraca` | `entity` / `weak_entity` |
 | Relacionamento / identificador | `relacionamento` / `relacionamento_identificador` | `relationship` / `identifying_relationship` |
@@ -96,10 +99,10 @@ Os diagramas conceituais iniciam com o cabeçalho `chenER` e aceitam comentário
 ### Exemplo Completo (`chenER`)
 
 ```chenER
-// Modelo Conceitual de Pedidos (Notação Min-Max)
+// Modelo Conceitual de Pedidos (Escola Carlos Alberto Heuser / brModelo)
 chenER
 tema default                 // Opções: default, dark, forest, neutral
-notacao minmax               // Opções: minmax (padrão no Playground) ou chen
+notacao heuser               // Opções: heuser (padrão; aliases minmax/brmodelo) ou chen
 layout_atributos manual      // Opções: manual (padrão), default, zigzag, classic
 
 entidade Cliente [pos: 180, 220] {
@@ -138,7 +141,7 @@ entidade PessoaJuridica [pos: 280, 560] {
 }
 ```
 
-> **Notação `minmax` vs `chen`:** Na notação `minmax` (padrão Heuser/Elmasri look-across), todas as conexões de relacionamento usam linha simples (`--`) com pares `(min, max)` como `(0, 1)`, `(1, 1)`, `(0, N)` ou `(1, N)`. Caso prefira a notação clássica de Chen (`notacao chen`), use cardinalidades simples (`1`, `N`, `M`) com `--` (participação parcial) ou `==` (participação total / linha dupla). No Playground você pode alternar entre as duas notações no painel **Propriedades do Canvas** com conversão automática.
+> **Escola `heuser` vs `chen`:** Na escola `heuser` (Carlos Alberto Heuser / brModelo — aliases `minmax` e `brmodelo`), atributos usam bolinhas (`●`/`○`/`◐`), entidades fracas não usam borda dupla, especializações usam triângulo `(t, e)`/`(p, c)` e todas as ligações usam linha simples (`--`) com pares `(min, max)`. Na escola `chen` (Peter Chen / Elmasri & Navathe), atributos usam elipses, entidades fracas usam borda dupla, especializações usam círculo `d`/`o` com arcos `⊂` e conexões usam `1`/`N`/`M` com `--`/`==`. O Playground inclui um **Linter Semântico** flutuante (com correção em 1 clique) e **modal de confirmação** ao alternar de escola para impedir diagramas híbridos inconsistentes.
 
 ### Identificadores, Posicionamento e Estilo no Conceitual
 - **Identificadores Unicode e com espaços**: nomes com acentos funcionam diretamente sem aspas (`número`, `endereço`, `Código`); nomes com espaços podem ser envolvidos em aspas duplas (`"Data de Nascimento"`).
@@ -351,7 +354,7 @@ import {
 
 const conceptualCode = `
 chenER
-notacao minmax
+notacao heuser
 entidade Cliente {
   id chave
   nome
