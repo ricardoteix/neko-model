@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <script type="module" crossorigin src="./assets/index-BxjP3D1n.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-D7LPdZLj.css">
+  <script type="module" crossorigin src="./assets/index-DrLq9I-t.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Et0-5cze.css">
 </head>
 <body>
   <div class="app-container">
@@ -94,6 +94,15 @@
                   <option value="default" id="opt-spacing-default">Dinâmico</option>
                   <option value="zigzag" id="opt-spacing-zigzag">Zigue-zague Alternado</option>
                   <option value="classic" id="opt-spacing-classic">Clássico (Legado)</option>
+                </select>
+              </div>
+
+              <!-- Viewport Mode -->
+              <div class="menu-pref-row">
+                <label for="canvas-mode-select" id="lbl-canvas-mode">Enquadramento:</label>
+                <select id="canvas-mode-select" class="menu-select">
+                  <option value="free" id="opt-mode-free" selected>Livre 1:1 (Padrão)</option>
+                  <option value="autofit" id="opt-mode-autofit">Auto-ajustar (Fit)</option>
                 </select>
               </div>
 
@@ -220,6 +229,9 @@
             <span class="tool-icon">⚬</span>
             <span class="tool-label" id="tool-lbl-attribute">Atributo</span>
           </button>
+        </div>
+        <div class="toolbox-footer">
+          <button id="toolbox-version-badge" class="toolbox-version-btn" title="Sobre o Neko Model">v1.5.0</button>
         </div>
       </section>
 
@@ -383,7 +395,7 @@
         <div class="modal-body about-modal-body">
           <div class="about-hero">
             <div class="about-ascii">(=^･ω･^=)</div>
-            <div class="about-version" id="about-version-tag">Versão 1.2.0</div>
+            <div class="about-version" id="about-version-tag">Versão 1.5.0</div>
             <p class="about-desc" id="about-desc-text">Editor visual e compilador declarativo de diagramas Entidade-Relacionamento baseado no modelo clássico de Peter Chen (1976).</p>
           </div>
           <div class="about-features">
