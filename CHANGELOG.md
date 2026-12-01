@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v1.7.0] - 2026-12-01
+
+### Features
+
+- **playground:** add converter modal, SQL export, and sticky notes (`5f1eb01`)
+- add sticky notes and dotted annotation links to both ER engines (`74c3261`)
+- **logical:** add multi-dialect SQL DDL export generator (`2e71ea4`)
+- **logical:** add conceptual-to-logical ER converter engine (`a26cfa0`)
+- **playground:** add logical ER editor, table inspector, and auto-FK (`fb9e410`)
+- **logical:** add relational ER parser, layout, and multi-notation SVG (`4e59980`)
+
 ## [v1.6.0] - 2026-12-01
 
 ### Features
