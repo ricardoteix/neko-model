@@ -39,6 +39,14 @@ import { renderLogicalInspector } from "./logical-inspector";
 import { parseConvertHash, buildConvertUrl, ConvertTheme } from "./convert-url";
 import { renderDiagramSvg, svgToPngResult, triggerBlobDownload } from "./exporter";
 import { runConvertRoute, hideConvertView, applyConvertViewI18n } from "./convert-view";
+import {
+  MIN_ZOOM,
+  MAX_ZOOM,
+  WHEEL_ZOOM_STEP,
+  BUTTON_ZOOM_STEP,
+  computeZoomAtPoint,
+  formatZoomPercent
+} from "./viewport-zoom";
 import { EditorView, basicSetup } from "codemirror";
 import { Compartment } from "@codemirror/state";
 import { getNekoEditorExtensions } from "./neko-lang";
@@ -2353,7 +2361,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (btnRedo) btnRedo.title = t.visualizer.redoTitle;
     if (btnZoomOut) btnZoomOut.title = t.visualizer.zoomOutTitle;
     if (btnZoomIn) btnZoomIn.title = t.visualizer.zoomInTitle;
-    if (btnZoomReset) btnZoomReset.textContent = t.visualizer.zoomReset;
+    if (btnZoomReset) {
+      btnZoomReset.textContent = formatZoomPercent(currentZoom);
+      btnZoomReset.title = (t.visualizer as any).zoomResetTitle || `${t.visualizer.zoomReset} (100%)`;
+    }
     if (btnAlignH) {
       btnAlignH.textContent = t.visualizer.alignH;
       btnAlignH.title = t.visualizer.alignHTitle;
@@ -3102,22 +3113,62 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // 5. Transform Viewport (Zoom and Panning)
+  function getParentSVGPoint(clientX: number, clientY: number): { x: number; y: number } {
+    const svgEl = preview.querySelector("svg") as SVGSVGElement | null;
+    if (svgEl) {
+      const ctm = svgEl.getScreenCTM();
+      if (ctm) {
+        const pt = svgEl.createSVGPoint();
+        pt.x = clientX;
+        pt.y = clientY;
+        const svgPt = pt.matrixTransform(ctm.inverse());
+        return { x: svgPt.x, y: svgPt.y };
+      }
+    }
+    const rect = preview.getBoundingClientRect();
+    return { x: clientX - rect.left, y: clientY - rect.top };
+  }
+
   function applyTransform() {
     const viewportG = preview.querySelector("#viewport-g");
     if (viewportG) {
       viewportG.setAttribute("transform", `translate(${panX}, ${panY}) scale(${currentZoom})`);
     }
+    if (btnZoomReset) {
+      btnZoomReset.textContent = formatZoomPercent(currentZoom);
+    }
     updateGridVisual();
   }
 
-  btnZoomIn.addEventListener("click", () => {
-    currentZoom = Math.min(2.5, currentZoom + 0.1);
+  function zoomAtClientPoint(targetZoom: number, clientX: number, clientY: number) {
+    const pivot = getParentSVGPoint(clientX, clientY);
+    const next = computeZoomAtPoint({
+      currentZoom,
+      panX,
+      panY,
+      targetZoom,
+      pivotX: pivot.x,
+      pivotY: pivot.y,
+      minZoom: MIN_ZOOM,
+      maxZoom: MAX_ZOOM
+    });
+    currentZoom = next.zoom;
+    panX = next.panX;
+    panY = next.panY;
     applyTransform();
+  }
+
+  function zoomAtViewportCenter(delta: number) {
+    const rect = preview.getBoundingClientRect();
+    zoomAtClientPoint(currentZoom + delta, rect.left + rect.width / 2, rect.top + rect.height / 2);
+  }
+
+  btnZoomIn.addEventListener("click", () => {
+    zoomAtViewportCenter(BUTTON_ZOOM_STEP);
   });
 
   btnZoomOut.addEventListener("click", () => {
-    currentZoom = Math.max(0.5, currentZoom - 0.1);
-    applyTransform();
+    zoomAtViewportCenter(-BUTTON_ZOOM_STEP);
   });
 
   btnZoomReset.addEventListener("click", () => {
@@ -3127,16 +3178,11 @@ document.addEventListener("DOMContentLoaded", () => {
     applyTransform();
   });
 
-  // Mouse wheel zoom listener (Direct Scroll Zoom)
+  // Mouse wheel zoom listener (Cursor-Anchored Linear Scroll Zoom)
   preview.addEventListener("wheel", (e) => {
     e.preventDefault();
-    const zoomFactor = 0.08;
-    if (e.deltaY < 0) {
-      currentZoom = Math.min(2.5, currentZoom + zoomFactor);
-    } else {
-      currentZoom = Math.max(0.5, currentZoom - zoomFactor);
-    }
-    applyTransform();
+    const delta = e.deltaY < 0 ? WHEEL_ZOOM_STEP : -WHEEL_ZOOM_STEP;
+    zoomAtClientPoint(currentZoom + delta, e.clientX, e.clientY);
   }, { passive: false });
 
   // Copy code to clipboard
