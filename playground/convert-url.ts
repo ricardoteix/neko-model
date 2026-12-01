@@ -9,6 +9,7 @@ export interface ConvertRequest {
   theme?: ConvertTheme;
   notation?: ConvertNotation;
   dialect: ConvertSqlDialect;
+  dialectExplicit?: boolean;
   scale: number;
   filename: string;
   download: boolean;
@@ -145,7 +146,8 @@ export function parseConvertHash(hash: string): ConvertRequest | null {
   const notation = notationParam && VALID_NOTATIONS.has(notationParam) ? notationParam : undefined;
 
   const dialectParam = params.get("dialect")?.trim().toLowerCase() as ConvertSqlDialect | undefined;
-  const dialect: ConvertSqlDialect = dialectParam && VALID_DIALECTS.has(dialectParam) ? dialectParam : "postgresql";
+  const dialectExplicit = Boolean(dialectParam && VALID_DIALECTS.has(dialectParam));
+  const dialect: ConvertSqlDialect = dialectExplicit ? dialectParam! : "postgresql";
 
   let scale = 2;
   const scaleParam = params.get("scale");
@@ -167,6 +169,7 @@ export function parseConvertHash(hash: string): ConvertRequest | null {
     theme,
     notation,
     dialect,
+    dialectExplicit,
     scale,
     filename,
     download,

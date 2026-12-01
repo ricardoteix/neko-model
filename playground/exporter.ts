@@ -34,6 +34,7 @@ export interface RasterizedPngResult {
 
 export interface GeneratedSqlResult {
   sql: string;
+  dialect: SqlDialect;
   convertedFromConceptual: boolean;
 }
 
@@ -183,19 +184,21 @@ export function svgToPngResult(
  */
 export function generateDiagramSql(
   code: string,
-  dialect: SqlDialect = "postgresql"
+  dialect?: SqlDialect
 ): GeneratedSqlResult {
   const kind = detectDiagramKind(code);
   if (kind === "logical") {
     const ast = parseLogicalDSL(code);
-    const sql = generateSQL(ast, { dialect, includeIfNotExists: true });
-    return { sql, convertedFromConceptual: false };
+    const effectiveDialect: SqlDialect = dialect || ast.config.dialect || "postgresql";
+    const sql = generateSQL(ast, { dialect: effectiveDialect, includeIfNotExists: true });
+    return { sql, dialect: effectiveDialect, convertedFromConceptual: false };
   }
 
+  const effectiveDialect: SqlDialect = dialect || "postgresql";
   const conceptualAst = parseDSL(code);
   const converted = convertConceptualToLogical(conceptualAst);
-  const sql = generateSQL(converted.ast, { dialect, includeIfNotExists: true });
-  return { sql, convertedFromConceptual: true };
+  const sql = generateSQL(converted.ast, { dialect: effectiveDialect, includeIfNotExists: true });
+  return { sql, dialect: effectiveDialect, convertedFromConceptual: true };
 }
 
 /**

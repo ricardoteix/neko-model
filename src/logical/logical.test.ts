@@ -190,4 +190,24 @@ Produto ||--o{ ItemPedido : "compoe"
     expect(svgStatic).not.toContain('class="conn-port');
     expect(svgStatic).toContain("#2e7d32");
   });
+
+  it("parses and round-trips dialect / dialeto directives (postgresql, mysql, sqlite)", () => {
+    const astMysql = parseLogicalDSL(`
+      modeloLogico
+      dialeto mysql
+      tabela Usuario {
+        id: int [pk]
+      }
+    `);
+    expect(astMysql.config.dialect).toBe("mysql");
+    const serialized = stringifyLogicalAST(astMysql);
+    expect(serialized).toContain("dialect mysql");
+    expect(parseLogicalDSL(serialized).config.dialect).toBe("mysql");
+
+    const astPgAlias = parseLogicalDSL(`logicalER\ndialect postgres\ntable A { id: serial [pk] }`);
+    expect(astPgAlias.config.dialect).toBe("postgresql");
+
+    const astSqliteAlias = parseLogicalDSL(`logicalER\ndialeto sqlite3\ntable A { id: integer [pk] }`);
+    expect(astSqliteAlias.config.dialect).toBe("sqlite");
+  });
 });

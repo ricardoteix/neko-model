@@ -7,7 +7,7 @@ import { Extension } from "@codemirror/state";
 const ROOT_CONFIG_KEYWORDS = new Set([
   "chenER", "logicalER", "modeloLogico", "logicoER",
   "theme", "tema", "layout", "attribute_layout", "layout_atributos",
-  "notation", "notacao"
+  "notation", "notacao", "dialect", "dialeto"
 ]);
 
 const DECLARATION_KEYWORDS = new Set([
@@ -34,12 +34,14 @@ const VALUE_KEYWORDS = new Set([
   "overlapping", "sobreposta",
   "total", "partial", "parcial",
   "manual", "dynamic", "dinamico", "zigzag", "classic", "classico",
-  "crowsfoot", "numeric", "both",
+  "crowsfoot", "numeric", "both", "minmax", "chen",
+  "postgresql", "mysql", "sqlite",
   "dark", "light", "default", "padrao", "forest", "neutral",
   "true", "false",
-  "int", "integer", "bigint", "smallint", "varchar", "char", "text",
-  "decimal", "numeric", "float", "double", "boolean", "bool",
-  "date", "datetime", "timestamp", "time", "uuid", "json", "jsonb"
+  "int", "integer", "bigint", "smallint", "tinyint", "serial", "bigserial",
+  "varchar", "char", "text",
+  "decimal", "numeric", "float", "real", "double", "precision", "boolean", "bool",
+  "date", "datetime", "timestamp", "timestamptz", "time", "uuid", "json", "jsonb", "bytea", "blob"
 ]);
 
 export const nekoLanguage = StreamLanguage.define({

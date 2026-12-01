@@ -1,20 +1,16 @@
-import { LogicalAST, LogicalCardinality } from "../src/index";
+import { LogicalAST, LogicalCardinality, SqlDialect, getSqlTypesForDialect } from "../src/index";
 import { getTranslation } from "./i18n";
 
-const SQL_TYPE_SUGGESTIONS = [
-  "int",
-  "bigint",
-  "varchar(100)",
-  "varchar(255)",
-  "text",
-  "decimal(10,2)",
-  "boolean",
-  "date",
-  "datetime",
-  "timestamp",
-  "uuid",
-  "jsonb"
-];
+function formatDialectBadge(dialect: SqlDialect): string {
+  switch (dialect) {
+    case "mysql":
+      return "MySQL";
+    case "sqlite":
+      return "SQLite";
+    default:
+      return "PostgreSQL";
+  }
+}
 
 function escapeAttr(str: string): string {
   return str
@@ -26,10 +22,12 @@ function escapeAttr(str: string): string {
 
 export interface LogicalInspectorCallbacks {
   getAST: () => LogicalAST | null;
+  dialect: SqlDialect;
   recordState: () => void;
   serializeAndSync: (skipInspectorUpdate?: boolean) => void;
   onSelectTable: (tableId: string | null) => void;
   onSelectRelation: (relId: string | null) => void;
+  renderCanvasProperties?: () => void;
 }
 
 export function renderLogicalInspector(
@@ -48,14 +46,21 @@ export function renderLogicalInspector(
   if (selectedTableId) {
     const table = initialAst.tables.find((tb) => tb.id === selectedTableId);
     if (!table) {
-      container.innerHTML = `<p class="empty-state">${t.emptyState}</p>`;
+      if (cb.renderCanvasProperties) {
+        cb.renderCanvasProperties();
+      } else {
+        container.innerHTML = `<p class="empty-state">${t.emptyState}</p>`;
+      }
       return;
     }
 
     const currentTableId = table.id;
     const getLiveTable = () => liveAst().tables.find((tb) => tb.id === currentTableId);
 
-    const datalistOptions = SQL_TYPE_SUGGESTIONS.map((s) => `<option value="${s}"></option>`).join("");
+    const activeDialect: SqlDialect = initialAst.config.dialect || cb.dialect || "postgresql";
+    const typeSuggestions = getSqlTypesForDialect(activeDialect);
+    const datalistOptions = typeSuggestions.map((s) => `<option value="${escapeAttr(s)}"></option>`).join("");
+    const typePlaceholder = typeSuggestions[0] || t.colTypePlaceholder || "varchar(100)";
 
     const colsHtml =
       table.columns.length === 0
@@ -66,7 +71,7 @@ export function renderLogicalInspector(
           <div class="logical-col-card" data-col-idx="${idx}">
             <div class="logical-col-inputs">
               <input type="text" class="lcol-name" value="${escapeAttr(col.name)}" placeholder="${t.colNamePlaceholder || "nome_coluna"}" />
-              <input type="text" class="lcol-type" list="logical-sql-types" value="${escapeAttr(col.dataType)}" placeholder="${t.colTypePlaceholder || "varchar(100)"}" />
+              <input type="text" class="lcol-type" list="logical-sql-types" value="${escapeAttr(col.dataType)}" placeholder="${escapeAttr(typePlaceholder)}" />
             </div>
             <div class="logical-col-bottom">
               <div class="logical-col-flags">
@@ -99,7 +104,10 @@ export function renderLogicalInspector(
       <div class="tool-divider" style="margin: 2px 0;"></div>
 
       <div class="inspector-group">
-        <label>${t.columns || "Colunas"} (${table.columns.length})</label>
+        <div class="logical-col-header-row">
+          <label>${t.columns || "Colunas"} (${table.columns.length})</label>
+          <span class="dialect-pill" title="${escapeAttr(t.sqlDialectTitle || "Dialeto SQL ativo")}">${formatDialectBadge(activeDialect)}</span>
+        </div>
         <div class="logical-col-list" id="linsp-col-list">
           ${colsHtml}
         </div>
@@ -413,5 +421,9 @@ export function renderLogicalInspector(
     return;
   }
 
-  container.innerHTML = `<p class="empty-state">${t.emptyState}</p>`;
+  if (cb.renderCanvasProperties) {
+    cb.renderCanvasProperties();
+  } else {
+    container.innerHTML = `<p class="empty-state">${t.emptyState}</p>`;
+  }
 }

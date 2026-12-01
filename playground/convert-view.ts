@@ -228,7 +228,10 @@ export async function runConvertRoute(
     if (els.btnOpenEditorLabel) els.btnOpenEditorLabel.textContent = s.btnOpenEditor;
 
     if (req.output === "sql") {
-      const { sql } = generateDiagramSql(dsl, req.dialect);
+      const { sql, dialect: effectiveDialect } = generateDiagramSql(
+        dsl,
+        req.dialectExplicit ? req.dialect : undefined
+      );
       const mime = "text/sql";
       const fullFilename = `${req.filename}.sql`;
       const blob = new Blob([sql], { type: "text/sql;charset=utf-8" });
@@ -247,7 +250,7 @@ export async function runConvertRoute(
       els.overlay.dataset.filename = fullFilename;
 
       if (els.statusText) els.statusText.textContent = req.download ? s.readyAuto : s.readyNoDownload;
-      if (els.metaText) els.metaText.textContent = `${fullFilename} · SQL (${req.dialect})`;
+      if (els.metaText) els.metaText.textContent = `${fullFilename} · SQL (${effectiveDialect})`;
       if (els.btnDownload) els.btnDownload.classList.remove("hidden");
 
       window.__NEKO_CONVERT_RESULT__ = {

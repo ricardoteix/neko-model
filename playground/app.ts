@@ -9,6 +9,8 @@ import {
   layoutLogicalDiagram,
   renderLogicalRelationInner,
   convertConceptualToLogical,
+  convertConceptualNotation,
+  ConceptualNotation,
   SpecializationStrategy,
   generateSQL,
   SqlDialect,
@@ -72,6 +74,11 @@ document.addEventListener("DOMContentLoaded", () => {
   let canvasMode: "free" | "autofit" = (localStorage.getItem(STORAGE_KEY_CANVAS_MODE) as any) || "free";
   const logicalNotationSelect = document.getElementById("logical-notation-select") as HTMLSelectElement;
   let logicalNotation: LogicalNotation = (localStorage.getItem(STORAGE_KEY_LOGICAL_NOTATION) as LogicalNotation) || "both";
+  const savedSqlDialectInit = localStorage.getItem(STORAGE_KEY_SQL_DIALECT);
+  let sqlDialect: SqlDialect =
+    savedSqlDialectInit === "postgresql" || savedSqlDialectInit === "mysql" || savedSqlDialectInit === "sqlite"
+      ? savedSqlDialectInit
+      : "postgresql";
   const prefRowSpacing = document.getElementById("pref-row-spacing") as HTMLDivElement;
   const prefRowLogicalNotation = document.getElementById("pref-row-logical-notation") as HTMLDivElement;
   const diagramModeBadge = document.getElementById("diagram-mode-badge") as HTMLSpanElement;
@@ -565,6 +572,14 @@ document.addEventListener("DOMContentLoaded", () => {
       // Parse AST to keep visual state in sync
       if (diagramKind === "logical") {
         parsedAST = parseLogicalDSL(code);
+        const astDialect = (parsedAST as LogicalAST).config.dialect;
+        if (astDialect && astDialect !== sqlDialect) {
+          sqlDialect = astDialect;
+          localStorage.setItem(STORAGE_KEY_SQL_DIALECT, sqlDialect);
+        }
+        if (sqlDialectSelect) {
+          sqlDialectSelect.value = astDialect || sqlDialect;
+        }
       } else {
         parsedAST = parseDSL(code);
       }
@@ -756,6 +771,10 @@ document.addEventListener("DOMContentLoaded", () => {
       if (inputGridColor && color.startsWith("#")) {
         inputGridColor.value = color;
       }
+      const canvasGridColorInput = document.getElementById("canvas-grid-color") as HTMLInputElement | null;
+      if (canvasGridColorInput && color.startsWith("#")) {
+        canvasGridColorInput.value = color;
+      }
     } else {
       document.documentElement.style.removeProperty("--grid-line-color");
       localStorage.removeItem(STORAGE_KEY_GRID_COLOR);
@@ -803,6 +822,7 @@ document.addEventListener("DOMContentLoaded", () => {
       canvasMode = canvasModeSelect.value as "free" | "autofit";
       localStorage.setItem(STORAGE_KEY_CANVAS_MODE, canvasMode);
       updateCanvasViewport();
+      if (!hasElementSelection()) renderCanvasInspector();
     });
   }
 
@@ -814,9 +834,9 @@ document.addEventListener("DOMContentLoaded", () => {
       localStorage.setItem(STORAGE_KEY_LOGICAL_NOTATION, logicalNotation);
       if (diagramKind === "logical" && parsedAST) {
         parsedAST.config.notation = logicalNotation;
-        serializeAndSync(true);
+        serializeAndSync(false);
       } else {
-        compileDiagram(true);
+        compileDiagram(false);
       }
     });
   }
@@ -833,12 +853,14 @@ document.addEventListener("DOMContentLoaded", () => {
     selectSnapSize.addEventListener("change", () => {
       gridSize = parseInt(selectSnapSize.value) || 20;
       updateGridVisual();
+      if (!hasElementSelection()) renderCanvasInspector();
     });
   }
 
   if (chkSnap) {
     chkSnap.addEventListener("change", () => {
       updateGridVisual();
+      if (!hasElementSelection()) renderCanvasInspector();
     });
   }
 
@@ -1991,10 +2013,32 @@ document.addEventListener("DOMContentLoaded", () => {
             }
           } else {
             // Append connection link
+            const relIds = new Set((parsedAST.relationships || []).map((r: any) => r.id));
+            const noteIds = new Set((parsedAST.notes || []).map((n: any) => n.id));
+            const isNoteConn = noteIds.has(linkSourceId) || noteIds.has(targetId);
+            const relId = !isNoteConn
+              ? relIds.has(linkSourceId)
+                ? linkSourceId
+                : relIds.has(targetId)
+                  ? targetId
+                  : null
+              : null;
+
+            let initialCard: string | null = null;
+            if (relId && parsedAST.config?.notation === "minmax") {
+              const existingRelConns = (parsedAST.connections || []).filter(
+                (c: any) =>
+                  !noteIds.has(c.from) &&
+                  !noteIds.has(c.to) &&
+                  (c.from === relId || c.to === relId)
+              ).length;
+              initialCard = existingRelConns === 0 ? "(1,1)" : "(0,N)";
+            }
+
             parsedAST.connections.push({
               from: linkSourceId,
               to: targetId,
-              cardinality: null,
+              cardinality: initialCard,
               participation: "partial",
               role: null,
               labelOffset: null,
@@ -2387,6 +2431,261 @@ document.addEventListener("DOMContentLoaded", () => {
     renderHelpItems();
   }
 
+  function hasElementSelection(): boolean {
+    return Boolean(selectedId || selectedEdge || selectedRelationId || selectedNoteLinkId);
+  }
+
+  function setSqlDialect(nextDialect: SqlDialect, persistToAst = true) {
+    sqlDialect = nextDialect;
+    localStorage.setItem(STORAGE_KEY_SQL_DIALECT, nextDialect);
+    if (sqlDialectSelect) {
+      sqlDialectSelect.value = nextDialect;
+    }
+    if (persistToAst && diagramKind === "logical" && parsedAST) {
+      const logicalAst = parsedAST as LogicalAST;
+      if (logicalAst.config.dialect !== nextDialect) {
+        recordState();
+        logicalAst.config.dialect = nextDialect;
+        serializeAndSync(false);
+        return;
+      }
+    }
+    renderInspector();
+  }
+
+  function renderCanvasInspector() {
+    const tAll = getTranslation() as any;
+    const t = tAll.inspector as any;
+    const hT = tAll.header as any;
+    const mT = tAll.menu as any;
+    const isLogical = diagramKind === "logical";
+
+    // Build diagram summary pills
+    const stats: string[] = [];
+    if (isLogical && parsedAST) {
+      const lAst = parsedAST as LogicalAST;
+      stats.push(`${lAst.tables.length} ${t.canvasSummaryTables || "tabelas"}`);
+      stats.push(`${lAst.relations.length} ${t.canvasSummaryRelations || "relac."}`);
+      if ((lAst.notes?.length || 0) > 0) {
+        stats.push(`${lAst.notes!.length} ${t.canvasSummaryNotes || "notas"}`);
+      }
+    } else if (parsedAST) {
+      stats.push(`${parsedAST.entities?.length || 0} ${t.canvasSummaryEntities || "entidades"}`);
+      stats.push(`${parsedAST.relationships?.length || 0} ${t.canvasSummaryRelations || "relac."}`);
+      if ((parsedAST.specializations?.length || 0) > 0) {
+        stats.push(`${parsedAST.specializations.length} ${t.canvasSummarySpecs || "espec."}`);
+      }
+      if ((parsedAST.notes?.length || 0) > 0) {
+        stats.push(`${parsedAST.notes.length} ${t.canvasSummaryNotes || "notas"}`);
+      }
+    }
+
+    const activeDialect: SqlDialect =
+      (isLogical && (parsedAST as LogicalAST | null)?.config?.dialect) || sqlDialect;
+    const currentTheme = themeSelect?.value || "default";
+    const currentSpacing = spacingSelect?.value || "manual";
+    const currentSnapChecked = Boolean(chkSnap?.checked);
+    const currentSnapVal = selectSnapSize?.value || String(gridSize);
+    const currentGridHex = inputGridColor?.value || "#0f1e36";
+
+    const modeBadgeText = isLogical
+      ? `🗃️ ${hT.modeLogical || "Lógico"}`
+      : `🔷 ${hT.modeConceptual || "Conceitual"}`;
+
+    const statsHtml = stats
+      .map((s) => `<span class="canvas-stat-pill">${escapeHtml(s)}</span>`)
+      .join("");
+
+    const activeConceptualNotation: ConceptualNotation =
+      !isLogical && parsedAST?.config?.notation === "minmax" ? "minmax" : "chen";
+
+    const modeSpecificHtml = isLogical
+      ? `
+        <div class="inspector-group">
+          <label for="canvas-sql-dialect-select">${t.canvasSqlDialect || "Dialeto SQL"}</label>
+          <select id="canvas-sql-dialect-select">
+            <option value="postgresql" ${activeDialect === "postgresql" ? "selected" : ""}>PostgreSQL</option>
+            <option value="mysql" ${activeDialect === "mysql" ? "selected" : ""}>MySQL</option>
+            <option value="sqlite" ${activeDialect === "sqlite" ? "selected" : ""}>SQLite</option>
+          </select>
+          <p class="inspector-hint">${escapeHtml(t.canvasSqlDialectHint || "Usado ao exportar SQL e nas sugestões de tipos das colunas (troca não destrutiva).")}</p>
+        </div>
+
+        <div class="inspector-group">
+          <label for="canvas-notation-select">${(hT.logicalNotationLabel || "Notação Lógica:").replace(/:$/, "")}</label>
+          <select id="canvas-notation-select">
+            <option value="both" ${logicalNotation === "both" ? "selected" : ""}>${escapeHtml(hT.notationBoth || "Ambos (Pé-de-Galinha + (0,n))")}</option>
+            <option value="crowsfoot" ${logicalNotation === "crowsfoot" ? "selected" : ""}>${escapeHtml(hT.notationCrowsfoot || "Pé-de-Galinha (Crow's Foot)")}</option>
+            <option value="numeric" ${logicalNotation === "numeric" ? "selected" : ""}>${escapeHtml(hT.notationNumeric || "Numérica (1,1) / (0,n)")}</option>
+          </select>
+        </div>
+      `
+      : `
+        <div class="inspector-group">
+          <label for="canvas-conceptual-notation-select">${escapeHtml(t.conceptualNotationLabel || "Notação Conceitual")}</label>
+          <select id="canvas-conceptual-notation-select">
+            <option value="minmax" ${activeConceptualNotation === "minmax" ? "selected" : ""}>${escapeHtml(t.conceptualNotationMinMax || "Numérica (min, max) — (0,N), (1,1)")}</option>
+            <option value="chen" ${activeConceptualNotation === "chen" ? "selected" : ""}>${escapeHtml(t.conceptualNotationChen || "Chen Clássico (1 / N + linha dupla)")}</option>
+          </select>
+          <p class="inspector-hint">${escapeHtml(t.conceptualNotationHint || "Alternar converte automaticamente as cardinalidades na DSL (Ctrl+Z para desfazer).")}</p>
+        </div>
+
+        <div class="inspector-group">
+          <label for="canvas-spacing-select">${(hT.spacingLabel || "Espaçamento de Atributos:").replace(/:$/, "")}</label>
+          <select id="canvas-spacing-select">
+            <option value="manual" ${currentSpacing === "manual" ? "selected" : ""}>${escapeHtml(hT.spacingManual || "Manual (Padrão)")}</option>
+            <option value="default" ${currentSpacing === "default" ? "selected" : ""}>${escapeHtml(hT.spacingDefault || "Dinâmico")}</option>
+            <option value="zigzag" ${currentSpacing === "zigzag" ? "selected" : ""}>${escapeHtml(hT.spacingZigzag || "Zigue-zague Alternado")}</option>
+            <option value="classic" ${currentSpacing === "classic" ? "selected" : ""}>${escapeHtml(hT.spacingClassic || "Clássico (Legado)")}</option>
+          </select>
+        </div>
+      `;
+
+    inspectorContent.innerHTML = `
+      <div class="canvas-inspector-header">
+        <div class="canvas-inspector-title-row">
+          <span class="canvas-inspector-title">${escapeHtml(t.canvasTitle || "Canvas & Diagrama")}</span>
+          <span class="dialect-pill">${modeBadgeText}</span>
+        </div>
+        <div class="canvas-summary-stats">${statsHtml}</div>
+      </div>
+
+      ${modeSpecificHtml}
+
+      <div class="tool-divider" style="margin: 2px 0;"></div>
+
+      <div class="inspector-group">
+        <label for="canvas-theme-select">${(hT.themeLabel || "Tema:").replace(/:$/, "")}</label>
+        <select id="canvas-theme-select">
+          <option value="default" ${currentTheme === "default" ? "selected" : ""}>${escapeHtml(hT.themeDefault || "Padrão (Claro)")}</option>
+          <option value="dark" ${currentTheme === "dark" ? "selected" : ""}>${escapeHtml(hT.themeDark || "Modo Escuro")}</option>
+          <option value="forest" ${currentTheme === "forest" ? "selected" : ""}>${escapeHtml(hT.themeForest || "Verde Floresta")}</option>
+          <option value="neutral" ${currentTheme === "neutral" ? "selected" : ""}>${escapeHtml(hT.themeNeutral || "Neutro (P&B)")}</option>
+        </select>
+      </div>
+
+      <div class="inspector-group">
+        <label for="canvas-mode-inspector-select">${(hT.canvasModeLabel || "Enquadramento:").replace(/:$/, "")}</label>
+        <select id="canvas-mode-inspector-select">
+          <option value="free" ${canvasMode === "free" ? "selected" : ""}>${escapeHtml(hT.canvasModeFree || "Livre 1:1 (Padrão)")}</option>
+          <option value="autofit" ${canvasMode === "autofit" ? "selected" : ""}>${escapeHtml(hT.canvasModeAutofit || "Auto-ajustar (Fit)")}</option>
+        </select>
+      </div>
+
+      <div class="tool-divider" style="margin: 2px 0;"></div>
+
+      <div class="inspector-group">
+        <label>${escapeHtml(t.canvasGridSection || "Grade")}</label>
+        <div class="canvas-grid-row">
+          <label class="inspector-checkbox">
+            <input type="checkbox" id="canvas-chk-snap" ${currentSnapChecked ? "checked" : ""} />
+            <span>${escapeHtml(t.canvasShowGrid || "Exibir grade")}</span>
+          </label>
+          <select id="canvas-snap-size" title="${escapeAttr(t.canvasGridSize || "Tamanho")}">
+            <option value="5" ${currentSnapVal === "5" ? "selected" : ""}>5px</option>
+            <option value="10" ${currentSnapVal === "10" ? "selected" : ""}>10px</option>
+            <option value="20" ${currentSnapVal === "20" ? "selected" : ""}>20px</option>
+            <option value="40" ${currentSnapVal === "40" ? "selected" : ""}>40px</option>
+          </select>
+        </div>
+
+        <div class="canvas-grid-row" style="margin-top: 6px;">
+          <span style="font-size: 12px; color: var(--color-muted);">${escapeHtml((mT?.gridColorLabel || "Cor da Grade:").replace(/:$/, ""))}</span>
+          <div class="grid-color-picker-wrapper">
+            <input type="color" id="canvas-grid-color" value="${escapeAttr(currentGridHex)}" />
+          </div>
+        </div>
+
+        <div class="grid-color-presets" style="margin-top: 4px;">
+          <button type="button" class="grid-preset-btn" id="canvas-grid-subtle">${escapeHtml(mT?.gridPresetSubtle || "Sutil")}</button>
+          <button type="button" class="grid-preset-btn" id="canvas-grid-default">${escapeHtml(mT?.gridPresetDefault || "Padrão")}</button>
+          <button type="button" class="grid-preset-btn" id="canvas-grid-contrast">${escapeHtml(mT?.gridPresetContrast || "Contraste")}</button>
+          <button type="button" class="grid-preset-btn grid-preset-reset" id="canvas-grid-reset" title="${escapeAttr(mT?.gridReset || "Padrão do Tema")}">↺</button>
+        </div>
+      </div>
+
+      <p class="canvas-inspector-tip">${escapeHtml(t.canvasTip || t.emptyState)}</p>
+    `;
+
+    // Bind Canvas Inspector controls
+    (document.getElementById("canvas-sql-dialect-select") as HTMLSelectElement | null)?.addEventListener("change", (e) => {
+      setSqlDialect((e.target as HTMLSelectElement).value as SqlDialect, true);
+    });
+
+    (document.getElementById("canvas-notation-select") as HTMLSelectElement | null)?.addEventListener("change", (e) => {
+      const val = (e.target as HTMLSelectElement).value as LogicalNotation;
+      if (logicalNotationSelect) {
+        logicalNotationSelect.value = val;
+        logicalNotationSelect.dispatchEvent(new Event("change"));
+      }
+    });
+
+    (document.getElementById("canvas-conceptual-notation-select") as HTMLSelectElement | null)?.addEventListener("change", (e) => {
+      if (diagramKind !== "conceptual" || !parsedAST) return;
+      const target = (e.target as HTMLSelectElement).value as ConceptualNotation;
+      recordState();
+      convertConceptualNotation(parsedAST, target);
+      serializeAndSync(false);
+    });
+
+    (document.getElementById("canvas-spacing-select") as HTMLSelectElement | null)?.addEventListener("change", (e) => {
+      const val = (e.target as HTMLSelectElement).value;
+      if (spacingSelect) {
+        spacingSelect.value = val;
+        spacingSelect.dispatchEvent(new Event("change"));
+      }
+    });
+
+    (document.getElementById("canvas-theme-select") as HTMLSelectElement | null)?.addEventListener("change", (e) => {
+      const val = (e.target as HTMLSelectElement).value;
+      if (themeSelect) {
+        themeSelect.value = val;
+        themeSelect.dispatchEvent(new Event("change"));
+      }
+    });
+
+    (document.getElementById("canvas-mode-inspector-select") as HTMLSelectElement | null)?.addEventListener("change", (e) => {
+      const val = (e.target as HTMLSelectElement).value as "free" | "autofit";
+      if (canvasModeSelect) {
+        canvasModeSelect.value = val;
+        canvasModeSelect.dispatchEvent(new Event("change"));
+      }
+    });
+
+    (document.getElementById("canvas-chk-snap") as HTMLInputElement | null)?.addEventListener("change", (e) => {
+      const checked = (e.target as HTMLInputElement).checked;
+      if (chkSnap) {
+        chkSnap.checked = checked;
+        chkSnap.dispatchEvent(new Event("change"));
+      }
+    });
+
+    (document.getElementById("canvas-snap-size") as HTMLSelectElement | null)?.addEventListener("change", (e) => {
+      const val = (e.target as HTMLSelectElement).value;
+      if (selectSnapSize) {
+        selectSnapSize.value = val;
+        selectSnapSize.dispatchEvent(new Event("change"));
+      }
+    });
+
+    (document.getElementById("canvas-grid-color") as HTMLInputElement | null)?.addEventListener("input", (e) => {
+      applyGridColor((e.target as HTMLInputElement).value);
+    });
+
+    document.getElementById("canvas-grid-subtle")?.addEventListener("click", () => btnGridSubtle?.click());
+    document.getElementById("canvas-grid-default")?.addEventListener("click", () => btnGridDefault?.click());
+    document.getElementById("canvas-grid-contrast")?.addEventListener("click", () => btnGridContrast?.click());
+    document.getElementById("canvas-grid-reset")?.addEventListener("click", () => btnGridReset?.click());
+  }
+
+  function escapeAttr(str: string): string {
+    return str
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
   function renderInspector() {
     inspectorContent.innerHTML = "";
     const t = getTranslation().inspector as any;
@@ -2551,8 +2850,10 @@ document.addEventListener("DOMContentLoaded", () => {
         selectedRelationId,
         {
           getAST: () => parsedAST as LogicalAST,
+          dialect: (parsedAST as LogicalAST).config.dialect || sqlDialect,
           recordState,
           serializeAndSync,
+          renderCanvasProperties: renderCanvasInspector,
           onSelectTable: (tableId) => {
             selectedIds.clear();
             if (tableId) {
@@ -3045,18 +3346,41 @@ document.addEventListener("DOMContentLoaded", () => {
       const conn = parsedAST.connections.find((c: any) => c.from === selectedEdge?.from && c.to === selectedEdge?.to);
       if (!conn) return;
 
+      const isMinMaxMode = parsedAST?.config?.notation === "minmax";
+      const currentVal = conn.cardinality || conn.role || "";
+      const normalizedCurrent = currentVal.replace(/\s+/g, "").toUpperCase();
+      const presets = ["(0,1)", "(1,1)", "(0,N)", "(1,N)"];
+      const presetsHtml = isMinMaxMode
+        ? `
+          <div class="inspector-group">
+            <label>${escapeHtml(t.minmaxPresetsLabel || "Multiplicidade (min, max)")}</label>
+            <div class="minmax-presets-grid">
+              ${presets
+                .map(
+                  (p) =>
+                    `<button type="button" class="minmax-preset-btn ${normalizedCurrent === p ? "active" : ""}" data-card="${p}">${p}</button>`
+                )
+                .join("")}
+            </div>
+            <input type="text" id="conn-label" value="${escapeAttr(currentVal)}" placeholder="${escapeAttr(t.minmaxCustomPlaceholder || "ex: (0,N), (1,1), (1,5) ou papel")}" />
+          </div>
+        `
+        : `
+          <div class="inspector-group">
+            <label>${t.cardinalityRole}</label>
+            <input type="text" id="conn-label" value="${escapeAttr(currentVal)}" placeholder="${escapeAttr(t.cardinalityPlaceholder)}" />
+          </div>
+          <div class="inspector-group">
+            <label>${t.participation}</label>
+            <select id="conn-part-select">
+              <option value="partial" ${conn.participation === "partial" ? "selected" : ""}>${t.partial}</option>
+              <option value="total" ${conn.participation === "total" ? "selected" : ""}>${t.total}</option>
+            </select>
+          </div>
+        `;
+
       inspectorContent.innerHTML = `
-        <div class="inspector-group">
-          <label>${t.cardinalityRole}</label>
-          <input type="text" id="conn-label" value="${conn.cardinality || conn.role || ""}" placeholder="${t.cardinalityPlaceholder}" />
-        </div>
-        <div class="inspector-group">
-          <label>${t.participation}</label>
-          <select id="conn-part-select">
-            <option value="partial" ${conn.participation === "partial" ? "selected" : ""}>${t.partial}</option>
-            <option value="total" ${conn.participation === "total" ? "selected" : ""}>${t.total}</option>
-          </select>
-        </div>
+        ${presetsHtml}
         <div class="inspector-group">
           <label>${t.layoutDirection}</label>
           <select id="conn-dir-select">
@@ -3071,6 +3395,18 @@ document.addEventListener("DOMContentLoaded", () => {
         <button id="btn-delete-edge" class="btn btn-sm" style="color: var(--error); border-color: rgba(239,68,68,0.4); background: rgba(239,68,68,0.05); width: 100%;">${t.deleteLink}</button>
       `;
 
+      inspectorContent.querySelectorAll(".minmax-preset-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const val = btn.getAttribute("data-card");
+          if (!val) return;
+          recordState();
+          conn.cardinality = val;
+          conn.role = null;
+          conn.participation = "partial";
+          serializeAndSync(false);
+        });
+      });
+
       const labelInput = document.getElementById("conn-label") as HTMLInputElement;
       labelInput.addEventListener("input", () => {
         const val = labelInput.value.trim();
@@ -3078,7 +3414,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (val === "") {
           conn.cardinality = null;
           conn.role = null;
-        } else if (/^[\dNM1:,\s()]+$/i.test(val)) {
+        } else if (/^[\dNM1:,\s()*]+$/i.test(val)) {
           conn.cardinality = val;
           conn.role = null;
         } else {
@@ -3108,7 +3444,7 @@ document.addEventListener("DOMContentLoaded", () => {
         serializeAndSync();
       });
     } else {
-      inspectorContent.innerHTML = `<p class="empty-state">${t.emptyState}</p>`;
+      renderCanvasInspector();
     }
   }
 
@@ -3548,9 +3884,8 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // Export SQL DDL Modal logic
-  const savedSqlDialect = localStorage.getItem(STORAGE_KEY_SQL_DIALECT) as SqlDialect | null;
-  if (sqlDialectSelect && savedSqlDialect && ["postgresql", "mysql", "sqlite"].includes(savedSqlDialect)) {
-    sqlDialectSelect.value = savedSqlDialect;
+  if (sqlDialectSelect) {
+    sqlDialectSelect.value = sqlDialect;
   }
 
   let latestGeneratedSql = "";
@@ -3561,7 +3896,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function updateSqlPreview() {
     if (diagramKind !== "logical" || !parsedAST) return;
-    const dialect = (sqlDialectSelect?.value as SqlDialect) || "postgresql";
+    const dialect = (sqlDialectSelect?.value as SqlDialect) || sqlDialect || "postgresql";
     const onDelete = (sqlOnDeleteSelect?.value as SqlOnDeleteAction) || "NO ACTION";
     const includeIfNotExists = Boolean(sqlChkIfNotExists?.checked);
     const includeDropTables = Boolean(sqlChkDrop?.checked);
@@ -3581,6 +3916,10 @@ document.addEventListener("DOMContentLoaded", () => {
   function openSqlModal() {
     if (diagramKind !== "logical" || !parsedAST) return;
     toggleHamburgerMenu(false);
+    const activeDialect = (parsedAST as LogicalAST).config.dialect || sqlDialect;
+    if (sqlDialectSelect) {
+      sqlDialectSelect.value = activeDialect;
+    }
     updateSqlPreview();
     exportSqlModal?.classList.remove("hidden");
   }
@@ -3589,7 +3928,7 @@ document.addEventListener("DOMContentLoaded", () => {
   btnMenuExportSql?.addEventListener("click", () => openSqlModal());
 
   sqlDialectSelect?.addEventListener("change", () => {
-    localStorage.setItem(STORAGE_KEY_SQL_DIALECT, sqlDialectSelect.value);
+    setSqlDialect(sqlDialectSelect.value as SqlDialect, true);
     updateSqlPreview();
   });
   sqlOnDeleteSelect?.addEventListener("change", () => updateSqlPreview());

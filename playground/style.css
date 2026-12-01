@@ -2297,6 +2297,119 @@ body.dark .btn-convert-logical:hover {
   text-align: center;
 }
 
+/* Canvas Properties Inspector & Dialect Pill */
+.canvas-inspector-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+}
+
+.canvas-inspector-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.canvas-inspector-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--color-text);
+  letter-spacing: 0.2px;
+}
+
+.canvas-summary-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.canvas-stat-pill {
+  font-size: 11px;
+  color: var(--color-muted);
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+.canvas-grid-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.canvas-grid-row select {
+  width: auto;
+  min-width: 78px;
+}
+
+.canvas-inspector-tip {
+  font-size: 11px;
+  color: var(--color-muted);
+  text-align: center;
+  padding-top: 4px;
+  line-height: 1.4;
+}
+
+.logical-col-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.logical-col-header-row label {
+  margin-bottom: 0;
+}
+
+.dialect-pill {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--primary);
+  background: rgba(255, 90, 67, 0.1);
+  border: 1px solid rgba(255, 90, 67, 0.3);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+.minmax-presets-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.minmax-preset-btn {
+  padding: 6px 4px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-input);
+  color: var(--color-text);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.minmax-preset-btn:hover {
+  border-color: var(--primary);
+  background: rgba(255, 90, 67, 0.08);
+}
+
+.minmax-preset-btn.active {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #ffffff;
+}
+
 /* Mobile Responsiveness */
 @media (max-width: 768px) {
   .workspace {

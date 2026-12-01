@@ -6,6 +6,8 @@ export type LogicalCardinality = "1" | "0..1" | "1..N" | "0..N";
 
 export type LogicalNotation = "crowsfoot" | "numeric" | "both";
 
+export type SqlDialect = "postgresql" | "mysql" | "sqlite";
+
 export interface LogicalColumn {
   name: string;
   dataType: string;
@@ -39,6 +41,7 @@ export interface LogicalRelation {
 export interface LogicalConfig {
   theme?: "default" | "dark" | "forest" | "neutral";
   notation?: LogicalNotation;
+  dialect?: SqlDialect;
   [key: string]: any;
 }
 

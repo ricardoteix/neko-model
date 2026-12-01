@@ -235,7 +235,15 @@ export class Lexer {
         // Map keywords to specific token types
         let type: Token["type"] = "IDENTIFIER";
         if (ident === "chenER") type = "HEADER";
-        else if (ident === "theme" || ident === "layout" || ident === "attribute_layout" || ident === "tema" || ident === "layout_atributos") type = "CONFIG";
+        else if (
+          ident === "theme" ||
+          ident === "layout" ||
+          ident === "attribute_layout" ||
+          ident === "tema" ||
+          ident === "layout_atributos" ||
+          ident === "notation" ||
+          ident === "notacao"
+        ) type = "CONFIG";
         else if (ident === "entity" || ident === "entidade") type = "ENTITY";
         else if (ident === "weak_entity" || ident === "entidade_fraca") type = "WEAK_ENTITY";
         else if (ident === "relationship" || ident === "relacionamento") type = "RELATIONSHIP";
@@ -315,7 +323,17 @@ export class Parser {
         let cfgKey = configTok.value;
         if (cfgKey === "tema") cfgKey = "theme";
         if (cfgKey === "layout_atributos") cfgKey = "attribute_layout";
-        ast.config[cfgKey] = valueTok.value;
+        if (cfgKey === "notacao") cfgKey = "notation";
+        if (cfgKey === "notation") {
+          const normVal = valueTok.value.toLowerCase();
+          if (normVal === "minmax" || normVal === "min-max" || normVal === "numeric" || normVal === "brmodelo") {
+            ast.config.notation = "minmax";
+          } else if (normVal === "chen" || normVal === "classic") {
+            ast.config.notation = "chen";
+          }
+        } else {
+          ast.config[cfgKey] = valueTok.value;
+        }
       } else if (tok.type === "ENTITY" || tok.type === "WEAK_ENTITY") {
         const isWeak = tok.type === "WEAK_ENTITY";
         this.advance(); // consume keyword

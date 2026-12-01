@@ -56,10 +56,13 @@ export interface Connection {
   dir?: "left" | "right" | "up" | "down" | null;
 }
 
+export type ConceptualNotation = "chen" | "minmax";
+
 export interface DiagramConfig {
   theme?: "default" | "dark" | "forest" | "neutral";
   layout?: "default" | "force";
   attribute_layout?: "default" | "zigzag" | "classic" | "manual";
+  notation?: ConceptualNotation;
   [key: string]: any;
 }
 
@@ -128,5 +131,6 @@ export interface LayoutOptions {
 
 export interface RenderOptions {
   theme?: "default" | "dark" | "forest" | "neutral";
+  conceptualNotation?: ConceptualNotation;
   interactive?: boolean;
 }

@@ -76,6 +76,9 @@ export function stringifyLogicalAST(ast: LogicalAST): string {
   if (ast.config.notation) {
     lines.push(`notation ${ast.config.notation}`);
   }
+  if (ast.config.dialect) {
+    lines.push(`dialect ${ast.config.dialect}`);
+  }
 
   if (ast.tables.length > 0) {
     lines.push("");

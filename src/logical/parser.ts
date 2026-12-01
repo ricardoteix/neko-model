@@ -244,12 +244,20 @@ export function parseLogicalDSL(input: string): LogicalAST {
     }
 
     // 2. Config directives
-    const configMatch = cleaned.match(/^(theme|tema|notation|notacao|notação)\s+([a-zA-Z0-9_-]+)$/i);
+    const configMatch = cleaned.match(/^(theme|tema|notation|notacao|notação|dialect|dialeto)\s+([a-zA-Z0-9_-]+)$/i);
     if (configMatch) {
       const key = configMatch[1].toLowerCase();
       const val = configMatch[2].toLowerCase();
       if (key === "theme" || key === "tema") {
         config.theme = val as LogicalConfig["theme"];
+      } else if (key === "dialect" || key === "dialeto") {
+        if (val === "postgresql" || val === "postgres" || val === "pg") {
+          config.dialect = "postgresql";
+        } else if (val === "mysql") {
+          config.dialect = "mysql";
+        } else if (val === "sqlite" || val === "sqlite3") {
+          config.dialect = "sqlite";
+        }
       } else {
         if (val === "crowsfoot" || val === "numeric" || val === "both") {
           config.notation = val as LogicalNotation;

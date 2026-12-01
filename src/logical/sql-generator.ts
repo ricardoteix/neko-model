@@ -1,6 +1,66 @@
-import { LogicalAST, LogicalColumn, LogicalTable } from "./types";
+import { LogicalAST, LogicalColumn, LogicalTable, SqlDialect } from "./types";
 
-export type SqlDialect = "postgresql" | "mysql" | "sqlite";
+export type { SqlDialect };
+
+export const SQL_TYPES_BY_DIALECT: Record<SqlDialect, readonly string[]> = {
+  postgresql: [
+    "integer",
+    "bigint",
+    "smallint",
+    "serial",
+    "bigserial",
+    "varchar(100)",
+    "varchar(255)",
+    "char(1)",
+    "text",
+    "numeric(10,2)",
+    "real",
+    "double precision",
+    "boolean",
+    "date",
+    "time",
+    "timestamp",
+    "timestamptz",
+    "uuid",
+    "jsonb",
+    "json",
+    "bytea"
+  ],
+  mysql: [
+    "int",
+    "bigint",
+    "smallint",
+    "tinyint",
+    "varchar(100)",
+    "varchar(255)",
+    "char(1)",
+    "text",
+    "decimal(10,2)",
+    "float",
+    "double",
+    "boolean",
+    "date",
+    "time",
+    "datetime",
+    "timestamp",
+    "json",
+    "blob"
+  ],
+  sqlite: [
+    "integer",
+    "text",
+    "real",
+    "blob",
+    "numeric"
+  ]
+};
+
+/**
+ * Returns the list of most common column data types for a given SQL dialect.
+ */
+export function getSqlTypesForDialect(dialect: SqlDialect = "postgresql"): readonly string[] {
+  return SQL_TYPES_BY_DIALECT[dialect] || SQL_TYPES_BY_DIALECT.postgresql;
+}
 
 export type SqlOnDeleteAction = "NO ACTION" | "RESTRICT" | "CASCADE" | "SET NULL";
 
@@ -71,11 +131,15 @@ function mapSqlType(rawType: string, dialect: SqlDialect): string {
     switch (base) {
       case "int":
       case "integer":
+      case "serial":
         return "INT";
       case "bigint":
+      case "bigserial":
         return "BIGINT";
       case "smallint":
         return "SMALLINT";
+      case "tinyint":
+        return `TINYINT${args}`;
       case "boolean":
       case "bool":
         return "TINYINT(1)";
@@ -89,8 +153,10 @@ function mapSqlType(rawType: string, dialect: SqlDialect): string {
       case "numeric":
         return `DECIMAL${args || "(10,2)"}`;
       case "float":
+      case "real":
         return "FLOAT";
       case "double":
+      case "double precision":
         return "DOUBLE";
       case "date":
         return "DATE";
@@ -99,12 +165,16 @@ function mapSqlType(rawType: string, dialect: SqlDialect): string {
       case "datetime":
         return "DATETIME";
       case "timestamp":
+      case "timestamptz":
         return "TIMESTAMP";
       case "uuid":
         return "CHAR(36)";
       case "json":
       case "jsonb":
         return "JSON";
+      case "blob":
+      case "bytea":
+        return "BLOB";
       default:
         return trimmed.toUpperCase();
     }
@@ -118,7 +188,12 @@ function mapSqlType(rawType: string, dialect: SqlDialect): string {
     case "bigint":
       return "BIGINT";
     case "smallint":
+    case "tinyint":
       return "SMALLINT";
+    case "serial":
+      return "SERIAL";
+    case "bigserial":
+      return "BIGSERIAL";
     case "boolean":
     case "bool":
       return "BOOLEAN";
@@ -135,6 +210,7 @@ function mapSqlType(rawType: string, dialect: SqlDialect): string {
     case "real":
       return "REAL";
     case "double":
+    case "double precision":
       return "DOUBLE PRECISION";
     case "date":
       return "DATE";
@@ -143,12 +219,17 @@ function mapSqlType(rawType: string, dialect: SqlDialect): string {
     case "datetime":
     case "timestamp":
       return "TIMESTAMP";
+    case "timestamptz":
+      return "TIMESTAMPTZ";
     case "uuid":
       return "UUID";
     case "json":
       return "JSON";
     case "jsonb":
       return "JSONB";
+    case "bytea":
+    case "blob":
+      return "BYTEA";
     default:
       return trimmed.toUpperCase();
   }
@@ -376,7 +457,7 @@ function topologicalSortTables(
  * Generates executable SQL DDL (`CREATE TABLE`) from a LogicalAST.
  */
 export function generateSQL(ast: LogicalAST, options: SqlGenerateOptions = {}): string {
-  const dialect: SqlDialect = options.dialect || "postgresql";
+  const dialect: SqlDialect = options.dialect || ast.config.dialect || "postgresql";
   const includeIfNotExists = options.includeIfNotExists ?? true;
   const includeDropTables = options.includeDropTables ?? false;
   const onDelete: SqlOnDeleteAction = options.onDelete || "NO ACTION";

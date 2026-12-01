@@ -1,4 +1,4 @@
-import { PositionedGraph, PositionedNode, PositionedEdge, RenderOptions, StyleOverride } from "./types";
+import { PositionedGraph, PositionedNode, PositionedEdge, RenderOptions, StyleOverride, ConceptualNotation } from "./types";
 import { drawNoteSVG } from "./note-renderer";
 
 // Themes definitions
@@ -295,7 +295,7 @@ export function renderSVG(graph: PositionedGraph, options: RenderOptions = {}): 
 
   // Draw connection edges first so they lay behind node boxes
   for (const edge of graph.edges) {
-    output += drawEdge(edge, graph.nodes);
+    output += drawEdge(edge, graph.nodes, options.conceptualNotation);
   }
 
   // Draw node shapes
@@ -434,7 +434,11 @@ function drawNode(node: PositionedNode, interactive: boolean = false): string {
   }
 }
 
-function drawEdge(edge: PositionedEdge, nodes: Map<string, PositionedNode>): string {
+function drawEdge(
+  edge: PositionedEdge,
+  nodes: Map<string, PositionedNode>,
+  conceptualNotation?: ConceptualNotation
+): string {
   const p1 = edge.points[0];
   const p2 = edge.points[edge.points.length - 1];
   const fromNode = nodes.get(edge.from);
@@ -447,7 +451,7 @@ function drawEdge(edge: PositionedEdge, nodes: Map<string, PositionedNode>): str
   </g>\n`;
   }
   
-  const isDouble = edge.participation === "total";
+  const isDouble = conceptualNotation !== "minmax" && edge.participation === "total";
   
   let lineStrokeOverride = "";
   if (edge.style && edge.style.stroke) {

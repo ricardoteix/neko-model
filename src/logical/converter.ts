@@ -1,4 +1,5 @@
 import { Attribute, ChenAST, Connection, Entity, Relationship } from "../types";
+import { parseMinMaxCardinality } from "../conceptual-notation";
 import {
   LogicalAST,
   LogicalCardinality,
@@ -107,6 +108,10 @@ export function inferSqlType(attrName: string, isKey = false): string {
 
 function isManyCardinality(card: string | null): boolean {
   if (!card) return false;
+  const minMax = parseMinMaxCardinality(card);
+  if (minMax) {
+    return minMax.max !== "1";
+  }
   const c = card.trim().toLowerCase();
   if (c === "1" || c === "0..1" || c === "1..1" || c === "0,1" || c === "1,1" || c === "one") {
     return false;
@@ -210,6 +215,26 @@ export function convertConceptualToLogical(
   };
 
   const nextRelId = () => `rel_${relations.length + 1}`;
+
+  const isMinMaxMode = chenAst.config.notation === "minmax";
+
+  function getEffectiveParticipation(
+    epConn: Connection,
+    oppositeConn?: Connection
+  ): "partial" | "total" {
+    if (oppositeConn) {
+      const oppParsed = parseMinMaxCardinality(oppositeConn.cardinality);
+      if (oppParsed && (isMinMaxMode || epConn.participation === "partial")) {
+        return oppParsed.min >= 1 ? "total" : "partial";
+      }
+    } else {
+      const ownParsed = parseMinMaxCardinality(epConn.cardinality);
+      if (ownParsed && (isMinMaxMode || epConn.participation === "partial")) {
+        return ownParsed.min >= 1 ? "total" : "partial";
+      }
+    }
+    return epConn.participation;
+  }
 
   const flattenAttributes = (
     attrs: Attribute[],
@@ -395,11 +420,12 @@ export function convertConceptualToLogical(
       flattenAttributes(rel.attributes, weakTable, weakTable.id, "", false, false);
 
       const toMany = isManyCardinality(weakEp.conn.cardinality) || !isManyCardinality(ownerEp.conn.cardinality);
+      const ownerPart = getEffectiveParticipation(ownerEp.conn, weakEp.conn);
       const toCard: LogicalCardinality = toMany
-        ? ownerEp.conn.participation === "total"
+        ? ownerPart === "total"
           ? "1..N"
           : "0..N"
-        : ownerEp.conn.participation === "total"
+        : ownerPart === "total"
           ? "1"
           : "0..1";
 
@@ -625,7 +651,9 @@ export function convertConceptualToLogical(
           });
         }
 
-        const toCard: LogicalCardinality = ep.conn.participation === "total" ? "1..N" : "0..N";
+        const oppConn = isBinary ? eps[ep === eps[0] ? 1 : 0].conn : undefined;
+        const epPart = getEffectiveParticipation(ep.conn, oppConn);
+        const toCard: LogicalCardinality = epPart === "total" ? "1..N" : "0..N";
         relations.push({
           id: nextRelId(),
           from: targetTable.id,
@@ -656,6 +684,9 @@ export function convertConceptualToLogical(
       const manyTable = tablesMap.get(manyEp.entityId)!;
       const isRecursive = oneTable.id === manyTable.id;
 
+      const manyPart = getEffectiveParticipation(manyEp.conn, oneEp.conn);
+      const onePart = getEffectiveParticipation(oneEp.conn, manyEp.conn);
+
       const onePks = getPrimaryKeyColumns(oneTable);
       for (const pk of onePks) {
         const disamb = isRecursive
@@ -671,7 +702,7 @@ export function convertConceptualToLogical(
           dataType: pk.dataType || "int",
           isPk: false,
           isFk: true,
-          isNotNull: manyEp.conn.participation === "total" && !isRecursive,
+          isNotNull: manyPart === "total" && !isRecursive,
           isUnique: false,
           references: { table: oneTable.id, column: pk.name }
         });
@@ -681,8 +712,8 @@ export function convertConceptualToLogical(
       flattenAttributes(rel.attributes, manyTable, manyTable.id, "", false, false);
 
       const fromCard: LogicalCardinality =
-        manyEp.conn.participation === "total" && !isRecursive ? "1" : "0..1";
-      const toCard: LogicalCardinality = oneEp.conn.participation === "total" ? "1..N" : "0..N";
+        manyPart === "total" && !isRecursive ? "1" : "0..1";
+      const toCard: LogicalCardinality = onePart === "total" ? "1..N" : "0..N";
 
       relations.push({
         id: nextRelId(),
@@ -701,11 +732,17 @@ export function convertConceptualToLogical(
 
     // 4C. Binary 1:1
     // Prefer placing FK on the side with total participation
+    const part0 = getEffectiveParticipation(eps[0].conn, eps[1].conn);
+    const part1 = getEffectiveParticipation(eps[1].conn, eps[0].conn);
     let refEp = eps[0];
     let fkEp = eps[1];
-    if (eps[0].conn.participation === "total" && eps[1].conn.participation !== "total") {
+    let refPart = part0;
+    let fkPart = part1;
+    if (part0 === "total" && part1 !== "total") {
       refEp = eps[1];
       fkEp = eps[0];
+      refPart = part1;
+      fkPart = part0;
     }
 
     const refTable = tablesMap.get(refEp.entityId)!;
@@ -723,7 +760,7 @@ export function convertConceptualToLogical(
         dataType: pk.dataType || "int",
         isPk: false,
         isFk: true,
-        isNotNull: fkEp.conn.participation === "total" && !isRecursive,
+        isNotNull: fkPart === "total" && !isRecursive,
         isUnique: true,
         references: { table: refTable.id, column: pk.name }
       });
@@ -732,8 +769,8 @@ export function convertConceptualToLogical(
     flattenAttributes(rel.attributes, fkTable, fkTable.id, "", false, false);
 
     const fromCard: LogicalCardinality =
-      fkEp.conn.participation === "total" && !isRecursive ? "1" : "0..1";
-    const toCard: LogicalCardinality = refEp.conn.participation === "total" ? "1" : "0..1";
+      fkPart === "total" && !isRecursive ? "1" : "0..1";
+    const toCard: LogicalCardinality = refPart === "total" ? "1" : "0..1";
 
     relations.push({
       id: nextRelId(),

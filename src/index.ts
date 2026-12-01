@@ -56,6 +56,7 @@ export function render(
 
   const renderOpt: RenderOptions = {
     theme: ast.config.theme || options?.theme || "default",
+    conceptualNotation: ast.config.notation || options?.conceptualNotation,
     ...options
   };
 
@@ -68,6 +69,13 @@ export { layoutDiagram } from "./layout";
 export { renderSVG } from "./renderer";
 export { stringifyAST } from "./serializer";
 export { DEFAULT_NOTE_FILL } from "./note-renderer";
+export {
+  parseMinMaxCardinality,
+  formatMinMaxCardinality,
+  extractMaxCardinality,
+  convertConceptualNotation
+} from "./conceptual-notation";
+export type { ParsedMinMax } from "./conceptual-notation";
 export * from "./types";
 
 // Logical ER exports
@@ -82,7 +90,11 @@ export type {
   ConversionSummary,
   ConversionResult
 } from "./logical/converter";
-export { generateSQL } from "./logical/sql-generator";
+export {
+  generateSQL,
+  SQL_TYPES_BY_DIALECT,
+  getSqlTypesForDialect
+} from "./logical/sql-generator";
 export type {
   SqlDialect,
   SqlOnDeleteAction,

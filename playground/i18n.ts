@@ -154,6 +154,25 @@ export const translations = {
       noteDefaultText: "Nova anotação",
       noteBgColor: "Cor de Fundo",
       deleteNote: "Excluir Nota",
+      canvasTitle: "Canvas & Diagrama",
+      canvasSqlDialect: "Dialeto SQL",
+      canvasSqlDialectHint: "Usado ao exportar SQL e nas sugestões de tipos das colunas (troca não destrutiva).",
+      canvasGridSection: "Grade",
+      canvasShowGrid: "Exibir grade",
+      canvasGridSize: "Tamanho",
+      canvasSummaryTables: "tabelas",
+      canvasSummaryEntities: "entidades",
+      canvasSummaryRelations: "relac.",
+      canvasSummarySpecs: "espec.",
+      canvasSummaryNotes: "notas",
+      canvasTip: "Clique em um elemento ou linha para editar suas propriedades.",
+      sqlDialectTitle: "Dialeto SQL ativo para sugestões de tipos",
+      conceptualNotationLabel: "Notação Conceitual",
+      conceptualNotationMinMax: "Numérica (min, max) — (0,N), (1,1)",
+      conceptualNotationChen: "Chen Clássico (1 / N + linha dupla)",
+      conceptualNotationHint: "Alternar converte automaticamente as cardinalidades na DSL (Ctrl+Z para desfazer).",
+      minmaxPresetsLabel: "Multiplicidade (min, max)",
+      minmaxCustomPlaceholder: "ex: (0,N), (1,1), (1,5) ou papel",
     },
     help: {
       title: "Guia & Exemplos",
@@ -422,6 +441,25 @@ export const translations = {
       noteDefaultText: "New note",
       noteBgColor: "Background Color",
       deleteNote: "Delete Note",
+      canvasTitle: "Canvas & Diagram",
+      canvasSqlDialect: "SQL Dialect",
+      canvasSqlDialectHint: "Used for SQL export and column type dropdown suggestions (non-destructive).",
+      canvasGridSection: "Grid",
+      canvasShowGrid: "Show grid",
+      canvasGridSize: "Size",
+      canvasSummaryTables: "tables",
+      canvasSummaryEntities: "entities",
+      canvasSummaryRelations: "rel.",
+      canvasSummarySpecs: "spec.",
+      canvasSummaryNotes: "notes",
+      canvasTip: "Click an element or line to edit its properties.",
+      sqlDialectTitle: "Active SQL dialect for column type suggestions",
+      conceptualNotationLabel: "Conceptual Notation",
+      conceptualNotationMinMax: "Numeric (min, max) — (0,N), (1,1)",
+      conceptualNotationChen: "Classic Chen (1 / N + double line)",
+      conceptualNotationHint: "Switching automatically converts cardinalities in the DSL (Ctrl+Z to undo).",
+      minmaxPresetsLabel: "Multiplicity (min, max)",
+      minmaxCustomPlaceholder: "e.g. (0,N), (1,1), (1,5) or role",
     },
     help: {
       title: "Guide & Examples",
@@ -541,11 +579,13 @@ export const translations = {
 
 export const MINIMAL_HEADER_PT = `chenER
 tema default
+notacao minmax
 layout_atributos manual
 `;
 
 export const MINIMAL_HEADER_EN = `chenER
 theme default
+notation minmax
 attribute_layout manual
 `;
 
