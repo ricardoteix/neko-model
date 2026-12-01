@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v1.11.0] - 2026-12-01
+
+### Features
+
+- separate Chen and Heuser conceptual schools with semantic linter (`8beb820`)
+
 ## [v1.10.0] - 2026-12-01
 
 ### Features
