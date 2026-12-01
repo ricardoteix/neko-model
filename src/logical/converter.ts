@@ -1,5 +1,5 @@
 import { Attribute, ChenAST, Connection, Entity, Relationship } from "../types";
-import { parseMinMaxCardinality } from "../conceptual-notation";
+import { isHeuserNotation, parseMinMaxCardinality } from "../conceptual-notation";
 import {
   LogicalAST,
   LogicalCardinality,
@@ -216,7 +216,7 @@ export function convertConceptualToLogical(
 
   const nextRelId = () => `rel_${relations.length + 1}`;
 
-  const isMinMaxMode = chenAst.config.notation === "minmax";
+  const isMinMaxMode = isHeuserNotation(chenAst.config.notation);
 
   function getEffectiveParticipation(
     epConn: Connection,

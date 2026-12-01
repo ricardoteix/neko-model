@@ -339,8 +339,14 @@ export class Parser {
         if (cfgKey === "notacao" || cfgKey === "notação") cfgKey = "notation";
         if (cfgKey === "notation") {
           const normVal = valueTok.value.toLowerCase();
-          if (normVal === "minmax" || normVal === "min-max" || normVal === "numeric" || normVal === "brmodelo") {
-            ast.config.notation = "minmax";
+          if (
+            normVal === "heuser" ||
+            normVal === "minmax" ||
+            normVal === "min-max" ||
+            normVal === "numeric" ||
+            normVal === "brmodelo"
+          ) {
+            ast.config.notation = "heuser";
           } else if (normVal === "chen" || normVal === "classic") {
             ast.config.notation = "chen";
           }
@@ -499,7 +505,7 @@ export class Parser {
 
         // Parse optional cardinality/role label : "label" or unquoted literal
         if (this.peek().type === "COLON") {
-          this.advance(); // consume ':'
+          const colonTok = this.advance(); // consume ':'
           let labelValue = "";
           if (this.peek().type === "STRING") {
             labelValue = this.advance().value;
@@ -526,8 +532,12 @@ export class Parser {
           }
 
           // If label contains only simple alphanumeric or (min,max), treat as cardinality, otherwise role
-          if (/^[\dNM1:,\s()]+$/i.test(labelValue)) {
+          if (/^[\dNM1:,\s()*]+$/i.test(labelValue)) {
             cardinality = labelValue;
+            // Support optional trailing quoted role on the SAME line right after cardinality, e.g. `: (0,N) "gerente"`
+            if (this.peek().type === "STRING" && this.peek().line === colonTok.line) {
+              role = this.advance().value;
+            }
           } else {
             role = labelValue;
           }

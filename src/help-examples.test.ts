@@ -3,6 +3,7 @@ import {
   detectDiagramKind,
   parseDSL,
   parseMinMaxCardinality,
+  validateConceptualDiagram,
   layoutDiagram,
   parseLogicalDSL,
   layoutLogicalDiagram,
@@ -35,7 +36,8 @@ describe("Help & Examples Catalog Validation", () => {
     } else {
       const ast = parseDSL(code);
       expect(ast).toBeDefined();
-      expect(ast.config.notation).toBe("minmax");
+      expect(ast.config.notation).toBe("heuser");
+      expect(validateConceptualDiagram(ast)).toEqual([]);
       const relIds = new Set(ast.relationships.map((r) => r.id));
       for (const conn of ast.connections) {
         if (relIds.has(conn.from) || relIds.has(conn.to)) {

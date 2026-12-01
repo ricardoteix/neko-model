@@ -51,12 +51,14 @@ export function render(
 
   const layoutOpt: LayoutOptions = {
     layout: ast.config.layout || options?.layout || "default",
+    conceptualNotation: ast.config.notation || options?.conceptualNotation,
     ...options
   };
 
   const renderOpt: RenderOptions = {
     theme: ast.config.theme || options?.theme || "default",
     conceptualNotation: ast.config.notation || options?.conceptualNotation,
+    lang: options?.lang,
     ...options
   };
 
@@ -70,12 +72,27 @@ export { renderSVG } from "./renderer";
 export { stringifyAST } from "./serializer";
 export { DEFAULT_NOTE_FILL } from "./note-renderer";
 export {
+  normalizeConceptualNotation,
+  isHeuserNotation,
   parseMinMaxCardinality,
   formatMinMaxCardinality,
   extractMaxCardinality,
-  convertConceptualNotation
+  convertConceptualNotation,
+  summarizeConceptualConversion
 } from "./conceptual-notation";
-export type { ParsedMinMax } from "./conceptual-notation";
+export type { ParsedMinMax, ConceptualConversionSummary } from "./conceptual-notation";
+export {
+  validateConceptualDiagram,
+  applyConceptualDiagnosticFix,
+  normalizeConceptualDiagram
+} from "./conceptual-linter";
+export type {
+  ConceptualLintSeverity,
+  ConceptualLintCode,
+  ConceptualLintFixAction,
+  ConceptualDiagnosticTarget,
+  ConceptualDiagnostic
+} from "./conceptual-linter";
 export * from "./types";
 
 // Logical ER exports

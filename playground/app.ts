@@ -10,7 +10,17 @@ import {
   renderLogicalRelationInner,
   convertConceptualToLogical,
   convertConceptualNotation,
+  normalizeConceptualNotation,
+  isHeuserNotation,
+  parseMinMaxCardinality,
+  formatMinMaxCardinality,
+  summarizeConceptualConversion,
+  validateConceptualDiagram,
+  applyConceptualDiagnosticFix,
+  normalizeConceptualDiagram,
+  ConceptualDiagnostic,
   ConceptualNotation,
+  CanonicalConceptualNotation,
   SpecializationStrategy,
   generateSQL,
   SqlDialect,
@@ -102,6 +112,24 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnExportSql = document.getElementById("btn-export-sql") as HTMLButtonElement;
   const btnMenuExportSql = document.getElementById("btn-menu-export-sql") as HTMLButtonElement;
   const exportSqlModal = document.getElementById("export-sql-modal") as HTMLDivElement;
+  const linterWidget = document.getElementById("conceptual-linter-widget") as HTMLDivElement | null;
+  const linterBadge = document.getElementById("conceptual-linter-badge") as HTMLButtonElement | null;
+  const linterBadgeIcon = document.getElementById("conceptual-linter-badge-icon") as HTMLSpanElement | null;
+  const linterBadgeText = document.getElementById("conceptual-linter-badge-text") as HTMLSpanElement | null;
+  const linterPopover = document.getElementById("conceptual-linter-popover") as HTMLDivElement | null;
+  const linterPopoverTitle = document.getElementById("conceptual-linter-popover-title") as HTMLSpanElement | null;
+  const linterNormalizeBtn = document.getElementById("conceptual-linter-normalize-btn") as HTMLButtonElement | null;
+  const linterList = document.getElementById("conceptual-linter-list") as HTMLDivElement | null;
+  const notationConvertModal = document.getElementById("notation-convert-modal") as HTMLDivElement | null;
+  const notationModalTitle = document.getElementById("notation-modal-title") as HTMLElement | null;
+  const notationModalSubtitle = document.getElementById("notation-modal-subtitle") as HTMLElement | null;
+  const notationModalSummaryList = document.getElementById("notation-modal-summary-list") as HTMLUListElement | null;
+  const notationModalUndoHint = document.getElementById("notation-modal-undo-hint") as HTMLElement | null;
+  const notationModalClose = document.getElementById("notation-modal-close") as HTMLButtonElement | null;
+  const notationModalCancel = document.getElementById("notation-modal-cancel") as HTMLButtonElement | null;
+  const notationModalConfirm = document.getElementById("notation-modal-confirm") as HTMLButtonElement | null;
+  let pendingNotationTarget: CanonicalConceptualNotation | null = null;
+  let latestConceptualDiagnostics: ConceptualDiagnostic[] = [];
   const sqlDialectSelect = document.getElementById("sql-dialect-select") as HTMLSelectElement;
   const sqlOnDeleteSelect = document.getElementById("sql-ondelete-select") as HTMLSelectElement;
   const sqlChkIfNotExists = document.getElementById("sql-chk-ifnotexists") as HTMLInputElement;
@@ -589,6 +617,7 @@ document.addEventListener("DOMContentLoaded", () => {
         theme,
         attribute_layout,
         notation: logicalNotation,
+        lang: getLanguage() as "pt-br" | "en",
         interactive: true
       });
       
@@ -621,6 +650,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
       // Highlight selected node if any
       updateVisualSelection();
+
+      // Run semantic conceptual school linter & highlight offending edges
+      updateConceptualLinterUI();
 
       if (!skipInspectorUpdate) {
         renderInspector();
@@ -977,6 +1009,14 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         if (exportSqlModal && !exportSqlModal.classList.contains("hidden")) {
           closeSqlModal();
+          return;
+        }
+        if (notationConvertModal && !notationConvertModal.classList.contains("hidden")) {
+          closeNotationConvertModal(true);
+          return;
+        }
+        if (linterPopover && !linterPopover.classList.contains("hidden")) {
+          toggleLinterPopover(false);
           return;
         }
         if (helpDrawer && helpDrawer.classList.contains("open")) {
@@ -2040,7 +2080,7 @@ document.addEventListener("DOMContentLoaded", () => {
               : null;
 
             let initialCard: string | null = null;
-            if (relId && parsedAST.config?.notation === "minmax") {
+            if (relId && isHeuserNotation(parsedAST.config?.notation)) {
               const existingRelConns = (parsedAST.connections || []).filter(
                 (c: any) =>
                   !noteIds.has(c.from) &&
@@ -2511,8 +2551,9 @@ document.addEventListener("DOMContentLoaded", () => {
       .map((s) => `<span class="canvas-stat-pill">${escapeHtml(s)}</span>`)
       .join("");
 
-    const activeConceptualNotation: ConceptualNotation =
-      !isLogical && parsedAST?.config?.notation === "minmax" ? "minmax" : "chen";
+    const activeConceptualNotation: CanonicalConceptualNotation = !isLogical
+      ? normalizeConceptualNotation(parsedAST?.config?.notation)
+      : "chen";
 
     const modeSpecificHtml = isLogical
       ? `
@@ -2537,12 +2578,12 @@ document.addEventListener("DOMContentLoaded", () => {
       `
       : `
         <div class="inspector-group">
-          <label for="canvas-conceptual-notation-select">${escapeHtml(t.conceptualNotationLabel || "Notação Conceitual")}</label>
+          <label for="canvas-conceptual-notation-select">${escapeHtml(t.conceptualNotationLabel || "Escola Conceitual")}</label>
           <select id="canvas-conceptual-notation-select">
-            <option value="minmax" ${activeConceptualNotation === "minmax" ? "selected" : ""}>${escapeHtml(t.conceptualNotationMinMax || "Numérica (min, max) — (0,N), (1,1)")}</option>
-            <option value="chen" ${activeConceptualNotation === "chen" ? "selected" : ""}>${escapeHtml(t.conceptualNotationChen || "Chen Clássico (1 / N + linha dupla)")}</option>
+            <option value="heuser" ${activeConceptualNotation === "heuser" ? "selected" : ""}>${escapeHtml(t.conceptualNotationHeuser || "Carlos Alberto Heuser (brModelo)")}</option>
+            <option value="chen" ${activeConceptualNotation === "chen" ? "selected" : ""}>${escapeHtml(t.conceptualNotationChen || "Peter Chen (Elmasri & Navathe)")}</option>
           </select>
-          <p class="inspector-hint">${escapeHtml(t.conceptualNotationHint || "Alternar converte automaticamente as cardinalidades na DSL (Ctrl+Z para desfazer).")}</p>
+          <p class="inspector-hint">${escapeHtml(t.conceptualNotationHint || "Alternar abre confirmação e converte o diagrama inteiro para evitar híbridos (Ctrl+Z desfaz).")}</p>
         </div>
 
         <div class="inspector-group">
@@ -2637,10 +2678,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     (document.getElementById("canvas-conceptual-notation-select") as HTMLSelectElement | null)?.addEventListener("change", (e) => {
       if (diagramKind !== "conceptual" || !parsedAST) return;
-      const target = (e.target as HTMLSelectElement).value as ConceptualNotation;
-      recordState();
-      convertConceptualNotation(parsedAST, target);
-      serializeAndSync(false);
+      const target = normalizeConceptualNotation((e.target as HTMLSelectElement).value);
+      const current = normalizeConceptualNotation(parsedAST?.config?.notation);
+      if (target === current) return;
+      openNotationConvertModal(target);
     });
 
     (document.getElementById("canvas-spacing-select") as HTMLSelectElement | null)?.addEventListener("change", (e) => {
@@ -3721,29 +3762,51 @@ document.addEventListener("DOMContentLoaded", () => {
       const conn = getLiveConn();
       if (!conn) return;
 
-      const isMinMaxMode = parsedAST?.config?.notation === "minmax";
-      const currentVal = conn.cardinality || conn.role || "";
-      const normalizedCurrent = currentVal.replace(/\s+/g, "").toUpperCase();
-      const presets = ["(0,1)", "(1,1)", "(0,N)", "(1,N)"];
-      const presetsHtml = isMinMaxMode
+      const isHeuserMode = isHeuserNotation(parsedAST?.config?.notation);
+      const currentCard = conn.cardinality || "";
+      const currentRole = conn.role || "";
+      const normalizedCurrent = currentCard.replace(/\s+/g, "").toUpperCase();
+      const parsedMM = parseMinMaxCardinality(currentCard);
+
+      const heuserPresets = ["(0,1)", "(1,1)", "(0,N)", "(1,N)"];
+      const chenPresets = ["1", "N", "M"];
+
+      const cardControlsHtml = isHeuserMode
         ? `
           <div class="inspector-group">
-            <label>${escapeHtml(t.minmaxPresetsLabel || "Multiplicidade (min, max)")}</label>
+            <label>${escapeHtml(t.minmaxPresetsLabel || "Cardinalidade (min, max)")}</label>
             <div class="minmax-presets-grid">
-              ${presets
+              ${heuserPresets
                 .map(
                   (p) =>
                     `<button type="button" class="minmax-preset-btn ${normalizedCurrent === p ? "active" : ""}" data-card="${p}">${p}</button>`
                 )
                 .join("")}
             </div>
-            <input type="text" id="conn-label" value="${escapeAttr(currentVal)}" placeholder="${escapeAttr(t.minmaxCustomPlaceholder || "ex: (0,N), (1,1), (1,5) ou papel")}" />
+            <div class="minmax-inputs-row">
+              <label class="mini-field">
+                <span>${escapeHtml(t.minmaxMinLabel || "Mínimo")}</span>
+                <input type="text" id="conn-minmax-min" value="${escapeAttr(parsedMM ? String(parsedMM.min) : "")}" placeholder="0 ou 1" />
+              </label>
+              <label class="mini-field">
+                <span>${escapeHtml(t.minmaxMaxLabel || "Máximo")}</span>
+                <input type="text" id="conn-minmax-max" value="${escapeAttr(parsedMM ? parsedMM.max : "")}" placeholder="1 ou N" />
+              </label>
+            </div>
           </div>
         `
         : `
           <div class="inspector-group">
-            <label>${t.cardinalityRole}</label>
-            <input type="text" id="conn-label" value="${escapeAttr(currentVal)}" placeholder="${escapeAttr(t.cardinalityPlaceholder)}" />
+            <label>${escapeHtml(t.chenPresetsLabel || "Cardinalidade (Chen)")}</label>
+            <div class="chen-presets-grid">
+              ${chenPresets
+                .map(
+                  (p) =>
+                    `<button type="button" class="minmax-preset-btn chen-card-preset ${normalizedCurrent === p ? "active" : ""}" data-card="${p}">${p}</button>`
+                )
+                .join("")}
+            </div>
+            <input type="text" id="conn-chen-card" value="${escapeAttr(currentCard)}" placeholder="1, N, M" />
           </div>
           <div class="inspector-group">
             <label>${t.participation}</label>
@@ -3755,7 +3818,11 @@ document.addEventListener("DOMContentLoaded", () => {
         `;
 
       inspectorContent.innerHTML = `
-        ${presetsHtml}
+        ${cardControlsHtml}
+        <div class="inspector-group">
+          <label for="conn-role">${escapeHtml(t.roleLabel || "Papel / Role (opcional)")}</label>
+          <input type="text" id="conn-role" value="${escapeAttr(currentRole)}" placeholder="${escapeAttr(t.rolePlaceholder || "ex: gerente, subordinado")}" />
+        </div>
         <div class="inspector-group">
           <label>${t.layoutDirection}</label>
           <select id="conn-dir-select">
@@ -3770,6 +3837,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <button id="btn-delete-edge" class="btn btn-sm" style="color: var(--error); border-color: rgba(239,68,68,0.4); background: rgba(239,68,68,0.05); width: 100%;">${t.deleteLink}</button>
       `;
 
+      // Bind Heuser & Chen cardinality preset buttons
       inspectorContent.querySelectorAll(".minmax-preset-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
           const liveConn = getLiveConn();
@@ -3777,37 +3845,81 @@ document.addEventListener("DOMContentLoaded", () => {
           if (!liveConn || !val) return;
           recordState();
           liveConn.cardinality = val;
-          liveConn.role = null;
-          liveConn.participation = "partial";
+          if (isHeuserMode) {
+            liveConn.participation = "partial";
+          }
           serializeAndSync(false);
         });
       });
 
-      const labelInput = document.getElementById("conn-label") as HTMLInputElement;
-      let connLabelRecorded = false;
-      labelInput.addEventListener("input", () => {
+      // Heuser structured Min & Max inputs
+      const minInput = document.getElementById("conn-minmax-min") as HTMLInputElement | null;
+      const maxInput = document.getElementById("conn-minmax-max") as HTMLInputElement | null;
+      let connCardRecorded = false;
+      const syncHeuserMinMaxInputs = () => {
+        const liveConn = getLiveConn();
+        if (!liveConn || !minInput || !maxInput) return;
+        const rawMin = minInput.value.trim();
+        const rawMax = maxInput.value.trim();
+        if (!connCardRecorded) {
+          recordState();
+          connCardRecorded = true;
+        }
+        if (!rawMin && !rawMax) {
+          liveConn.cardinality = null;
+        } else {
+          const numMin = /^\d+$/.test(rawMin) ? parseInt(rawMin, 10) : 0;
+          const cleanMax = /^(\d+|[nNmM*])$/.test(rawMax) ? rawMax : "N";
+          liveConn.cardinality = formatMinMaxCardinality(numMin, cleanMax);
+          liveConn.participation = "partial";
+        }
+        inspectorContent.querySelectorAll(".minmax-preset-btn").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-card") === liveConn.cardinality);
+        });
+        serializeAndSync(true);
+      };
+      minInput?.addEventListener("input", syncHeuserMinMaxInputs);
+      maxInput?.addEventListener("input", syncHeuserMinMaxInputs);
+      minInput?.addEventListener("blur", () => { connCardRecorded = false; });
+      maxInput?.addEventListener("blur", () => { connCardRecorded = false; });
+
+      // Chen simple cardinality input (blocks (min,max) pairs to prevent hybrids)
+      const chenCardInput = document.getElementById("conn-chen-card") as HTMLInputElement | null;
+      chenCardInput?.addEventListener("input", () => {
         const liveConn = getLiveConn();
         if (!liveConn) return;
-        const val = labelInput.value.trim();
-        if (!connLabelRecorded) {
+        const val = chenCardInput.value.trim();
+        if (!connCardRecorded) {
           recordState();
-          connLabelRecorded = true;
+          connCardRecorded = true;
         }
         if (val === "") {
           liveConn.cardinality = null;
-          liveConn.role = null;
-        } else if (/^[\dNM1:,\s()*]+$/i.test(val)) {
-          liveConn.cardinality = val;
-          liveConn.role = null;
-        } else {
-          liveConn.role = val;
-          liveConn.cardinality = null;
+        } else if (/^(\d+|[nNmM])$/.test(val)) {
+          liveConn.cardinality = val.toUpperCase();
         }
-        serializeAndSync(true); // Skip properties inspector refresh to maintain focus
+        inspectorContent.querySelectorAll(".chen-card-preset").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-card") === liveConn.cardinality);
+        });
+        serializeAndSync(true);
       });
-      labelInput.addEventListener("blur", () => {
-        connLabelRecorded = false;
+      chenCardInput?.addEventListener("blur", () => { connCardRecorded = false; });
+
+      // Dedicated Role input (never conflicts with cardinality)
+      const roleInput = document.getElementById("conn-role") as HTMLInputElement | null;
+      let connRoleRecorded = false;
+      roleInput?.addEventListener("input", () => {
+        const liveConn = getLiveConn();
+        if (!liveConn) return;
+        if (!connRoleRecorded) {
+          recordState();
+          connRoleRecorded = true;
+        }
+        const val = roleInput.value.trim();
+        liveConn.role = val === "" ? null : val;
+        serializeAndSync(true);
       });
+      roleInput?.addEventListener("blur", () => { connRoleRecorded = false; });
 
       document.getElementById("conn-part-select")?.addEventListener("change", (e) => {
         const liveConn = getLiveConn();
@@ -4023,7 +4135,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const code = editor.value;
       const theme = themeSelect.value as any;
       const attribute_layout = spacingSelect.value as any;
-      const { svg, kind } = renderDiagramSvg(code, { theme, attribute_layout, notation: logicalNotation });
+      const { svg, kind } = renderDiagramSvg(code, { theme, attribute_layout, notation: logicalNotation, lang: getLanguage() as "pt-br" | "en" });
       const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
       triggerBlobDownload(blob, kind === "logical" ? "logical-er-diagram.svg" : "chen-er-diagram.svg");
     } catch (err: any) {
@@ -4038,7 +4150,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const code = editor.value;
       const theme = themeSelect.value as any;
       const attribute_layout = spacingSelect.value as any;
-      const { svg, kind, effectiveTheme } = renderDiagramSvg(code, { theme, attribute_layout, notation: logicalNotation });
+      const { svg, kind, effectiveTheme } = renderDiagramSvg(code, { theme, attribute_layout, notation: logicalNotation, lang: getLanguage() as "pt-br" | "en" });
       const png = await svgToPngResult(svg, effectiveTheme, 2);
       triggerBlobDownload(png.blob, kind === "logical" ? "logical-er-diagram.png" : "chen-er-diagram.png");
     } catch (err: any) {
@@ -4270,6 +4382,271 @@ document.addEventListener("DOMContentLoaded", () => {
     if (headerFileName) headerFileName.textContent = fileName;
 
     closeConvertModal();
+  });
+
+  // ===========================================================================
+  // Conceptual School Linter Widget & School Conversion Confirmation Modal
+  // ===========================================================================
+  function formatI18nTemplate(tpl: string, params?: Record<string, string | number>): string {
+    if (!params) return tpl;
+    let out = tpl;
+    for (const [k, v] of Object.entries(params)) {
+      out = out.replace(new RegExp(`\\{${k}\\}`, "g"), String(v));
+    }
+    return out;
+  }
+
+  function formatDiagnosticMessage(diag: ConceptualDiagnostic): string {
+    const t = getTranslation().inspector as any;
+    const key = `lint_${diag.code}`;
+    const tpl = t?.[key];
+    if (typeof tpl === "string") {
+      return formatI18nTemplate(tpl, diag.params);
+    }
+    return diag.message;
+  }
+
+  function toggleLinterPopover(force?: boolean) {
+    if (!linterPopover || !linterBadge) return;
+    const shouldOpen = typeof force === "boolean" ? force : linterPopover.classList.contains("hidden");
+    linterPopover.classList.toggle("hidden", !shouldOpen);
+    linterBadge.setAttribute("aria-expanded", String(shouldOpen));
+  }
+
+  function updateConceptualLinterUI() {
+    if (!linterWidget || !linterBadge || !linterBadgeIcon || !linterBadgeText || !linterList) return;
+
+    // Clear previous lint highlights on SVG edges
+    preview.querySelectorAll(".edge-group.lint-error, .edge-group.lint-warning").forEach((el) => {
+      el.classList.remove("lint-error", "lint-warning");
+    });
+
+    if (diagramKind !== "conceptual" || !parsedAST) {
+      latestConceptualDiagnostics = [];
+      linterWidget.classList.add("hidden");
+      toggleLinterPopover(false);
+      return;
+    }
+
+    linterWidget.classList.remove("hidden");
+    const diags = validateConceptualDiagram(parsedAST);
+    latestConceptualDiagnostics = diags;
+
+    const t = getTranslation().inspector as any;
+    const errorCount = diags.filter((d) => d.severity === "error").length;
+    const totalCount = diags.length;
+
+    linterBadge.classList.remove("linter-ok", "linter-warning", "linter-error");
+    if (totalCount === 0) {
+      linterBadge.classList.add("linter-ok");
+      linterBadgeIcon.textContent = "✓";
+      linterBadgeText.textContent = t?.linterConsistent || "Notação consistente";
+    } else if (errorCount > 0) {
+      linterBadge.classList.add("linter-error");
+      linterBadgeIcon.textContent = "✕";
+      const tpl = errorCount === 1
+        ? (t?.linterErrorsSingular || "1 erro de notação")
+        : (t?.linterErrorsPlural || "{n} erros de notação");
+      linterBadgeText.textContent = formatI18nTemplate(tpl, { n: errorCount });
+    } else {
+      linterBadge.classList.add("linter-warning");
+      linterBadgeIcon.textContent = "⚠";
+      const tpl = totalCount === 1
+        ? (t?.linterIssuesSingular || "1 aviso de notação")
+        : (t?.linterIssuesPlural || "{n} avisos de notação");
+      linterBadgeText.textContent = formatI18nTemplate(tpl, { n: totalCount });
+    }
+
+    if (linterPopoverTitle) {
+      linterPopoverTitle.textContent = t?.linterPopoverTitle || "Validação de Escola Conceitual";
+    }
+    if (linterNormalizeBtn) {
+      linterNormalizeBtn.textContent = t?.linterNormalizeAll || "Normalizar tudo";
+      linterNormalizeBtn.classList.toggle("hidden", totalCount === 0);
+    }
+
+    // Highlight offending edges directly on the canvas
+    for (const d of diags) {
+      if (d.target.kind === "connection") {
+        const edgeEl = preview.querySelector(
+          `.edge-group[data-from="${CSS.escape(d.target.from)}"][data-to="${CSS.escape(d.target.to)}"]`
+        );
+        if (edgeEl) {
+          edgeEl.classList.add(d.severity === "error" ? "lint-error" : "lint-warning");
+        }
+      }
+    }
+
+    // Populate diagnostic list
+    if (totalCount === 0) {
+      linterList.innerHTML = `<div class="linter-empty-state">${escapeHtml(t?.linterAllClean || "Nenhum híbrido ou contradição encontrado neste diagrama.")}</div>`;
+      return;
+    }
+
+    const fixLabel = escapeHtml(t?.linterFixBtn || "Corrigir");
+    linterList.innerHTML = diags
+      .map(
+        (d, idx) => `
+          <div class="linter-item severity-${d.severity}" data-diag-idx="${idx}">
+            <div class="linter-item-msg">${escapeHtml(formatDiagnosticMessage(d))}</div>
+            <button type="button" class="linter-item-fix" data-fix-idx="${idx}">${fixLabel}</button>
+          </div>
+        `
+      )
+      .join("");
+
+    linterList.querySelectorAll(".linter-item").forEach((row) => {
+      row.addEventListener("click", (e) => {
+        const targetEl = e.target as HTMLElement;
+        if (targetEl.closest(".linter-item-fix")) return;
+        const idx = parseInt(row.getAttribute("data-diag-idx") || "-1", 10);
+        const diag = latestConceptualDiagnostics[idx];
+        if (!diag || diag.target.kind !== "connection") return;
+        selectedId = null;
+        selectedType = null;
+        selectedIds.clear();
+        selectedEdge = { from: diag.target.from, to: diag.target.to };
+        updateVisualSelection();
+        renderInspector();
+      });
+    });
+
+    linterList.querySelectorAll(".linter-item-fix").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (diagramKind !== "conceptual" || !parsedAST) return;
+        const idx = parseInt((btn as HTMLElement).getAttribute("data-fix-idx") || "-1", 10);
+        const diag = latestConceptualDiagnostics[idx];
+        if (!diag) return;
+        recordState();
+        applyConceptualDiagnosticFix(parsedAST, diag);
+        serializeAndSync(false);
+      });
+    });
+  }
+
+  linterBadge?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleLinterPopover();
+  });
+
+  linterNormalizeBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (diagramKind !== "conceptual" || !parsedAST) return;
+    recordState();
+    normalizeConceptualDiagram(parsedAST);
+    serializeAndSync(false);
+  });
+
+  document.addEventListener("click", (e) => {
+    if (
+      linterPopover &&
+      !linterPopover.classList.contains("hidden") &&
+      linterWidget &&
+      !linterWidget.contains(e.target as Node)
+    ) {
+      toggleLinterPopover(false);
+    }
+  });
+
+  function openNotationConvertModal(target: CanonicalConceptualNotation) {
+    if (!notationConvertModal || !parsedAST || diagramKind !== "conceptual") return;
+    pendingNotationTarget = target;
+    const summary = summarizeConceptualConversion(parsedAST, target);
+    const t = getTranslation().inspector as any;
+
+    if (notationModalTitle) {
+      notationModalTitle.textContent =
+        target === "heuser"
+          ? (t?.notationModalTitleToHeuser || "Converter Escola: Peter Chen → Carlos A. Heuser")
+          : (t?.notationModalTitleToChen || "Converter Escola: Carlos A. Heuser → Peter Chen");
+    }
+    if (notationModalSubtitle) {
+      notationModalSubtitle.textContent =
+        t?.notationModalSubtitle || "O diagrama inteiro será adaptado para manter consistência visual e semântica.";
+    }
+    if (notationModalUndoHint) {
+      notationModalUndoHint.textContent = `ℹ️ ${t?.notationModalUndoHint || "Você pode desfazer a qualquer momento com Ctrl+Z."}`;
+    }
+    if (notationModalCancel) {
+      notationModalCancel.textContent = t?.notationModalCancel || "Cancelar";
+    }
+    if (notationModalConfirm) {
+      notationModalConfirm.textContent = t?.notationModalConfirm || "Converter Diagrama";
+    }
+
+    const bullets: string[] = [];
+    if (target === "heuser") {
+      if (summary.doubleLineConnections > 0) {
+        bullets.push(formatI18nTemplate(t?.notationSummaryDoubleToSingle || "{n} linha(s) dupla(s) (==) → linha simples (--) com mínimo 1", { n: summary.doubleLineConnections }));
+      }
+      if (summary.cardinalitiesToConvert > 0) {
+        bullets.push(formatI18nTemplate(t?.notationSummaryCardsToHeuser || "{n} cardinalidade(s) (1/N) → formato look-across (min, max)", { n: summary.cardinalitiesToConvert }));
+      }
+      if (summary.attributeCount > 0) {
+        bullets.push(formatI18nTemplate(t?.notationSummaryAttrsToHeuser || "{n} atributo(s) → estilo Heuser (círculos ● / ○ / ◐)", { n: summary.attributeCount }));
+      }
+      if (summary.specializationCount > 0) {
+        bullets.push(formatI18nTemplate(t?.notationSummarySpecToHeuser || "{n} especialização(ões) → triângulo Heuser (t, e) / (p, c)", { n: summary.specializationCount }));
+      }
+      const weakTotal = summary.weakEntityCount + summary.identifyingRelationshipCount;
+      if (weakTotal > 0) {
+        bullets.push(formatI18nTemplate(t?.notationSummaryWeakToHeuser || "{n} entidade(s) fraca(s) / rel. identificador → borda simples + marcador identificador Heuser", { n: weakTotal }));
+      }
+    } else {
+      if (summary.cardinalitiesToConvert > 0) {
+        bullets.push(formatI18nTemplate(t?.notationSummaryCardsToChen || "{n} cardinalidade(s) (min, max) → Chen (1/N) + participação (-- / ==)", { n: summary.cardinalitiesToConvert }));
+      }
+      if (summary.attributeCount > 0) {
+        bullets.push(formatI18nTemplate(t?.notationSummaryAttrsToChen || "{n} atributo(s) → estilo Chen (elipses ovais)", { n: summary.attributeCount }));
+      }
+      if (summary.specializationCount > 0) {
+        bullets.push(formatI18nTemplate(t?.notationSummarySpecToChen || "{n} especialização(ões) → círculo Chen/Elmasri (d / o) com arcos ⊂", { n: summary.specializationCount }));
+      }
+      const weakTotal = summary.weakEntityCount + summary.identifyingRelationshipCount;
+      if (weakTotal > 0) {
+        bullets.push(formatI18nTemplate(t?.notationSummaryWeakToChen || "{n} entidade(s) fraca(s) / rel. identificador → retângulo e losango duplos de Chen", { n: weakTotal }));
+      }
+    }
+
+    if (bullets.length === 0) {
+      bullets.push(t?.notationSummaryEmpty || "O cabeçalho de notação será atualizado para a nova escola conceitual.");
+    }
+
+    if (notationModalSummaryList) {
+      notationModalSummaryList.innerHTML = bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join("");
+    }
+
+    notationConvertModal.classList.remove("hidden");
+  }
+
+  function closeNotationConvertModal(revertSelect = false) {
+    if (!notationConvertModal) return;
+    notationConvertModal.classList.add("hidden");
+    pendingNotationTarget = null;
+    if (revertSelect && diagramKind === "conceptual") {
+      const sel = document.getElementById("canvas-conceptual-notation-select") as HTMLSelectElement | null;
+      if (sel) {
+        sel.value = normalizeConceptualNotation(parsedAST?.config?.notation);
+      }
+    }
+  }
+
+  notationModalClose?.addEventListener("click", () => closeNotationConvertModal(true));
+  notationModalCancel?.addEventListener("click", () => closeNotationConvertModal(true));
+  notationConvertModal?.addEventListener("click", (e) => {
+    if (e.target === notationConvertModal) closeNotationConvertModal(true);
+  });
+  notationModalConfirm?.addEventListener("click", () => {
+    if (!pendingNotationTarget || diagramKind !== "conceptual" || !parsedAST) {
+      closeNotationConvertModal(false);
+      return;
+    }
+    const target = pendingNotationTarget;
+    closeNotationConvertModal(false);
+    recordState();
+    convertConceptualNotation(parsedAST, target);
+    serializeAndSync(false);
   });
 
   // Export SQL DDL Modal logic
@@ -4897,6 +5274,8 @@ document.addEventListener("DOMContentLoaded", () => {
         compileDiagram();
       } else if (oldLang === "en" && isEnInitial) {
         editor.value = MINIMAL_HEADER_PT;
+        compileDiagram();
+      } else {
         compileDiagram();
       }
     });

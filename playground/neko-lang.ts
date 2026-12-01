@@ -34,7 +34,7 @@ const VALUE_KEYWORDS = new Set([
   "overlapping", "sobreposta",
   "total", "partial", "parcial",
   "manual", "dynamic", "dinamico", "zigzag", "classic", "classico",
-  "crowsfoot", "numeric", "both", "minmax", "chen",
+  "crowsfoot", "numeric", "both", "minmax", "heuser", "brmodelo", "chen",
   "postgresql", "mysql", "sqlite",
   "dark", "light", "default", "padrao", "forest", "neutral",
   "true", "false",

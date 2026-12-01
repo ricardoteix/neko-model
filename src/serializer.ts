@@ -83,7 +83,18 @@ export function stringifyAST(ast: ChenAST): string {
   if (ast.config) {
     for (const [key, value] of Object.entries(ast.config)) {
       if (value) {
-        lines.push(`${key} ${value}`);
+        if (key === "notation") {
+          const norm = String(value).toLowerCase();
+          const canonical =
+            norm === "heuser" || norm === "minmax" || norm === "brmodelo"
+              ? "heuser"
+              : norm === "chen"
+              ? "chen"
+              : value;
+          lines.push(`${key} ${canonical}`);
+        } else {
+          lines.push(`${key} ${value}`);
+        }
       }
     }
   }
@@ -142,10 +153,12 @@ export function stringifyAST(ast: ChenAST): string {
     const op = conn.participation === "total" ? "==" : "--";
     let decl = `${formatId(conn.from)} ${op} ${formatId(conn.to)}`;
     
-    if (conn.cardinality) {
+    if (conn.cardinality && conn.role) {
+      decl += ` : ${conn.cardinality} "${conn.role.replace(/"/g, '\\"')}"`;
+    } else if (conn.cardinality) {
       decl += ` : ${conn.cardinality}`;
     } else if (conn.role) {
-      decl += ` : "${conn.role}"`;
+      decl += ` : "${conn.role.replace(/"/g, '\\"')}"`;
     }
     
     decl += stringifyBracketMetadata(conn.labelOffset, conn.style, conn.dir || null, null);

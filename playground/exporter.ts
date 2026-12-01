@@ -16,6 +16,7 @@ export interface RenderExportOptions {
   theme?: DiagramConfig["theme"];
   attribute_layout?: DiagramConfig["attribute_layout"];
   notation?: LogicalNotation;
+  lang?: "pt-br" | "en";
 }
 
 export interface RenderedSvgResult {
@@ -82,6 +83,7 @@ export function renderDiagramSvg(code: string, opts: RenderExportOptions = {}): 
   if (opts.theme) renderOpts.theme = opts.theme;
   if (opts.attribute_layout) renderOpts.attribute_layout = opts.attribute_layout;
   if (opts.notation) renderOpts.notation = opts.notation;
+  if (opts.lang) renderOpts.lang = opts.lang;
 
   const svg = render(code, renderOpts);
   return { svg, kind, effectiveTheme };

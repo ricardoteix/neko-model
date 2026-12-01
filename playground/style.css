@@ -2442,6 +2442,236 @@ body.dark .btn-convert-logical:hover {
   font-size: 12px;
 }
 
+/* Contextual Connection Inspector Controls */
+.minmax-inputs-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.minmax-inputs-row .mini-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.minmax-inputs-row .mini-field span {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--color-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.chen-presets-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+/* Floating Conceptual Notation Linter Badge & Popover */
+.conceptual-linter-widget {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.conceptual-linter-widget.hidden {
+  display: none !important;
+}
+
+.linter-badge {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--border-color);
+  background: var(--bg-panel);
+  color: var(--color-text);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  transition: all 0.18s ease;
+}
+
+.linter-badge:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.14);
+}
+
+.linter-badge.linter-ok {
+  border-color: rgba(16, 185, 129, 0.38);
+  color: #047857;
+  background: rgba(236, 253, 245, 0.94);
+}
+
+body.dark .linter-badge.linter-ok {
+  background: rgba(6, 78, 59, 0.85);
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.4);
+}
+
+.linter-badge.linter-warning {
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #b45309;
+  background: rgba(255, 251, 235, 0.96);
+}
+
+body.dark .linter-badge.linter-warning {
+  background: rgba(120, 53, 15, 0.88);
+  color: #fcd34d;
+  border-color: rgba(251, 191, 36, 0.5);
+}
+
+.linter-badge.linter-error {
+  border-color: rgba(239, 68, 68, 0.55);
+  color: #b91c1c;
+  background: rgba(254, 242, 242, 0.96);
+}
+
+body.dark .linter-badge.linter-error {
+  background: rgba(127, 29, 29, 0.9);
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.5);
+}
+
+.linter-popover {
+  pointer-events: auto;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  max-height: 360px;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
+  overflow: hidden;
+}
+
+.linter-popover.hidden {
+  display: none !important;
+}
+
+.linter-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-color);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.linter-popover-list {
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.linter-empty-state {
+  padding: 14px 10px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.linter-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-input);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.linter-item:hover {
+  border-color: var(--primary);
+}
+
+.linter-item.severity-error {
+  border-left: 3px solid #ef4444;
+}
+
+.linter-item.severity-warning {
+  border-left: 3px solid #f59e0b;
+}
+
+.linter-item-msg {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-text);
+  flex: 1;
+}
+
+.linter-item-fix {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 5px;
+  border: 1px solid var(--primary);
+  background: rgba(255, 90, 67, 0.1);
+  color: var(--primary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.linter-item-fix:hover {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+/* School Conversion Confirmation Modal */
+.notation-convert-card {
+  max-width: 480px;
+}
+
+.notation-convert-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.notation-convert-list li {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  font-size: 12.5px;
+  color: var(--color-text);
+  line-height: 1.4;
+}
+
+.notation-convert-hint {
+  font-size: 12px;
+  color: var(--color-muted);
+  margin: 0;
+}
+
 /* Mobile Responsiveness */
 @media (max-width: 768px) {
   .workspace {

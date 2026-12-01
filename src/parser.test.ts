@@ -351,7 +351,7 @@ describe("Chen ER DSL Parser Tests", () => {
     `;
 
     const ast = parseDSL(dsl);
-    expect(ast.config.notation).toBe("minmax");
+    expect(ast.config.notation).toBe("heuser");
     expect(ast.entities.map((e) => e.id)).toEqual(["Usuário", "Item Pedido"]);
     expect(ast.entities[0].attributes.map((a) => a.id)).toEqual([
       "código",

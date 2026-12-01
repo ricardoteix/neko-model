@@ -6,30 +6,38 @@ import {
   parseMinMaxCardinality,
   formatMinMaxCardinality,
   convertConceptualNotation,
+  summarizeConceptualConversion,
   convertConceptualToLogical
 } from "./index";
 
-describe("Conceptual (min, max) Cardinality Notation", () => {
-  it("parses and round-trips notation / notacao directives in chenER DSL", () => {
+describe("Conceptual Schools (Heuser vs Peter Chen)", () => {
+  it("parses and round-trips notation heuser and backward-compatible aliases (minmax, brmodelo)", () => {
     const astPt = parseDSL(`
       chenER
-      notacao minmax
+      notacao heuser
       entidade Cliente { id chave }
       entidade Pedido { id chave }
       relacionamento Realiza
-      Cliente -- Realiza : (1,1)
+      Cliente -- Realiza : (1,1) "comprador"
       Realiza -- Pedido : (0,N)
     `);
-    expect(astPt.config.notation).toBe("minmax");
+    expect(astPt.config.notation).toBe("heuser");
     expect(astPt.connections[0].cardinality).toBe("(1,1)");
+    expect(astPt.connections[0].role).toBe("comprador");
     expect(astPt.connections[1].cardinality).toBe("(0,N)");
 
     const serialized = stringifyAST(astPt);
-    expect(serialized).toContain("notation minmax");
+    expect(serialized).toContain("notation heuser");
+    expect(serialized).toContain(': (1,1) "comprador"');
     const reparsed = parseDSL(serialized);
-    expect(reparsed.config.notation).toBe("minmax");
+    expect(reparsed.config.notation).toBe("heuser");
     expect(reparsed.connections[0].cardinality).toBe("(1,1)");
+    expect(reparsed.connections[0].role).toBe("comprador");
     expect(reparsed.connections[1].cardinality).toBe("(0,N)");
+
+    // Backward-compatible aliases normalize cleanly to "heuser"
+    expect(parseDSL("chenER\nnotacao minmax\nentidade A\n").config.notation).toBe("heuser");
+    expect(parseDSL("chenER\nnotation brmodelo\nentity A\n").config.notation).toBe("heuser");
 
     const astChen = parseDSL("chenER\nnotation chen\nentity A\n");
     expect(astChen.config.notation).toBe("chen");
@@ -58,9 +66,16 @@ describe("Conceptual (min, max) Cardinality Notation", () => {
     `;
 
     const ast = parseDSL(chenDsl);
+    const summary = summarizeConceptualConversion(ast, "heuser");
+    expect(summary.from).toBe("chen");
+    expect(summary.to).toBe("heuser");
+    expect(summary.doubleLineConnections).toBe(1);
+    expect(summary.cardinalitiesToConvert).toBe(2);
+    expect(summary.attributeCount).toBe(2);
+
     convertConceptualNotation(ast, "minmax");
 
-    expect(ast.config.notation).toBe("minmax");
+    expect(ast.config.notation).toBe("heuser");
     // Cliente side gets Pedido's total participation (1) + Cliente's max (1) => (1,1)
     expect(ast.connections[0].cardinality).toBe("(1,1)");
     expect(ast.connections[0].participation).toBe("partial");

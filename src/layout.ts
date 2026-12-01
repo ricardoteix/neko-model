@@ -1,5 +1,6 @@
 import dagre from "dagre";
 import { measureNoteBox } from "./note-renderer";
+import { isHeuserNotation } from "./conceptual-notation";
 import {
   ChenAST,
   PositionedGraph,
@@ -18,6 +19,7 @@ export interface LayoutEngine {
 // Default implementation: Dagre for core, Radial for attributes
 export class DagreRadialLayoutEngine implements LayoutEngine {
   public layout(ast: ChenAST, options: LayoutOptions): PositionedGraph {
+    const heuserMode = isHeuserNotation(options.conceptualNotation ?? ast.config.notation);
     const nodes = new Map<string, PositionedNode>();
     const edges: PositionedEdge[] = [];
 
@@ -528,7 +530,7 @@ export class DagreRadialLayoutEngine implements LayoutEngine {
             offset: child.offset,
             style: child.style
           });
-          updateBounds(cx, cy, childWidth, 35);
+          updateBounds(cx, cy, heuserMode ? Math.max(childWidth * 2, 130) : childWidth, 35);
 
           edges.push({
             from: attrId,
@@ -591,7 +593,10 @@ export class DagreRadialLayoutEngine implements LayoutEngine {
           offset: attr.offset,
           style: attr.style
         });
-        updateBounds(ax, ay, attrWidth, 40);
+        const boundW = heuserMode
+          ? Math.max((attr.id.length + (attr.isMultivalued ? 6 : 0)) * 8.5 + 30, attrWidth) * 2
+          : attrWidth;
+        updateBounds(ax, ay, boundW, 40);
 
         edges.push({
           from: parentId,
@@ -771,7 +776,10 @@ export class DagreRadialLayoutEngine implements LayoutEngine {
               offset: attr.offset,
               style: attr.style
             });
-            updateBounds(ax, ay, attrWidth, 40);
+            const dynBoundW = heuserMode
+              ? Math.max((attr.id.length + (attr.isMultivalued ? 6 : 0)) * 8.5 + 30, attrWidth) * 2
+              : attrWidth;
+            updateBounds(ax, ay, dynBoundW, 40);
 
             // Add Edge from parent to attribute
             edges.push({

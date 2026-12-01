@@ -55,12 +55,12 @@ export const HELP_ITEMS: HelpItem[] = [
     code: {
       "pt-br": `chenER
 tema default
-notacao minmax
+notacao heuser
 layout_atributos manual
 `,
       en: `chenER
 theme default
-notation minmax
+notation heuser
 attribute_layout manual
 `
     }
@@ -87,7 +87,7 @@ attribute_layout manual
     code: {
       "pt-br": `chenER
 tema default
-notacao minmax
+notacao heuser
 layout_atributos manual
 
 entidade Aluno {
@@ -97,7 +97,7 @@ entidade Aluno {
 }`,
       en: `chenER
 theme default
-notation minmax
+notation heuser
 attribute_layout manual
 
 entity Student {
@@ -129,7 +129,7 @@ entity Student {
     code: {
       "pt-br": `chenER
 tema default
-notacao minmax
+notacao heuser
 layout_atributos manual
 
 entidade Pessoa {
@@ -142,7 +142,7 @@ entidade Pessoa {
 }`,
       en: `chenER
 theme default
-notation minmax
+notation heuser
 attribute_layout manual
 
 entity Person {
@@ -177,7 +177,7 @@ entity Person {
     code: {
       "pt-br": `chenER
 tema default
-notacao minmax
+notacao heuser
 layout_atributos manual
 
 entidade Funcionario {
@@ -197,7 +197,7 @@ Funcionario -- Possui : (1,1)
 Possui -- Dependente : (0,N)`,
       en: `chenER
 theme default
-notation minmax
+notation heuser
 attribute_layout manual
 
 entity Employee {
@@ -239,7 +239,7 @@ Has -- Dependent : (0,N)`
     code: {
       "pt-br": `chenER
 tema default
-notacao minmax
+notacao heuser
 layout_atributos manual
 
 entidade Cidadao {
@@ -259,7 +259,7 @@ Cidadao -- Possui : (1,1)
 Possui -- Passaporte : (0,1)`,
       en: `chenER
 theme default
-notation minmax
+notation heuser
 attribute_layout manual
 
 entity Citizen {
@@ -301,7 +301,7 @@ Has -- Passport : (0,1)`
     code: {
       "pt-br": `chenER
 tema default
-notacao minmax
+notacao heuser
 layout_atributos manual
 
 entidade Departamento {
@@ -323,7 +323,7 @@ Departamento -- LotadoEm : (1,1)
 LotadoEm -- Colaborador : (0,N)`,
       en: `chenER
 theme default
-notation minmax
+notation heuser
 attribute_layout manual
 
 entity Department {
@@ -367,7 +367,7 @@ AssignedTo -- Employee : (0,N)`
     code: {
       "pt-br": `chenER
 tema default
-notacao minmax
+notacao heuser
 layout_atributos manual
 
 entidade Aluno {
@@ -387,7 +387,7 @@ Aluno -- Cursa : (0,N)
 Cursa -- Disciplina : (0,M)`,
       en: `chenER
 theme default
-notation minmax
+notation heuser
 attribute_layout manual
 
 entity Student {
@@ -429,7 +429,7 @@ EnrolledIn -- Course : (0,M)`
     code: {
       "pt-br": `chenER
 tema default
-notacao minmax
+notacao heuser
 layout_atributos manual
 
 entidade Aluno {
@@ -452,7 +452,7 @@ Aluno -- Cursa : (0,N)
 Cursa -- Disciplina : (0,M)`,
       en: `chenER
 theme default
-notation minmax
+notation heuser
 attribute_layout manual
 
 entity Student {
@@ -497,7 +497,7 @@ EnrolledIn -- Course : (0,M)`
     code: {
       "pt-br": `chenER
 tema default
-notacao minmax
+notacao heuser
 layout_atributos manual
 
 entidade Cliente {
@@ -518,7 +518,7 @@ Cliente -- Realiza : (1,1)
 Realiza -- Pedido : (0,N)`,
       en: `chenER
 theme default
-notation minmax
+notation heuser
 attribute_layout manual
 
 entity Customer {
@@ -561,7 +561,7 @@ Places -- Order : (0,N)`
     code: {
       "pt-br": `chenER
 tema default
-notacao minmax
+notacao heuser
 layout_atributos manual
 
 entidade Veiculo {
@@ -586,7 +586,7 @@ especializacao TipoVeiculo {
 }`,
       en: `chenER
 theme default
-notation minmax
+notation heuser
 attribute_layout manual
 
 entity Vehicle {
@@ -633,7 +633,7 @@ specialization VehicleType {
     code: {
       "pt-br": `chenER
 tema default
-notacao minmax
+notacao heuser
 layout_atributos manual
 
 entidade Pessoa {
@@ -659,7 +659,7 @@ especializacao PapelUniversitario {
 }`,
       en: `chenER
 theme default
-notation minmax
+notation heuser
 attribute_layout manual
 
 entity Person {
@@ -707,7 +707,7 @@ specialization AcademicRole {
     code: {
       "pt-br": `chenER
 tema default
-notacao minmax
+notacao heuser
 layout_atributos manual
 
 entidade Departamento {
@@ -758,7 +758,7 @@ Departamento -- Vende : (1,1)
 Vende -- Produto : (0,N)`,
       en: `chenER
 theme default
-notation minmax
+notation heuser
 attribute_layout manual
 
 entity Department {
@@ -831,7 +831,7 @@ Sells -- Product : (0,N)`
     code: {
       "pt-br": `chenER
 tema default
-notacao minmax
+notacao heuser
 layout_atributos manual
 
 entidade Paciente {
@@ -857,7 +857,7 @@ Paciente -- Consulta : (0,N)
 Consulta -- Medico : (0,M)`,
       en: `chenER
 theme default
-notation minmax
+notation heuser
 attribute_layout manual
 
 entity Patient {

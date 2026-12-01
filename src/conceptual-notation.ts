@@ -1,8 +1,54 @@
-import { ChenAST, ConceptualNotation, Connection } from "./types";
+import {
+  Attribute,
+  CanonicalConceptualNotation,
+  ChenAST,
+  ConceptualNotation,
+  Connection
+} from "./types";
 
 export interface ParsedMinMax {
   min: number;
   max: string;
+}
+
+export interface ConceptualConversionSummary {
+  from: CanonicalConceptualNotation;
+  to: CanonicalConceptualNotation;
+  relationshipConnections: number;
+  doubleLineConnections: number;
+  cardinalitiesToConvert: number;
+  attributeCount: number;
+  weakEntityCount: number;
+  identifyingRelationshipCount: number;
+  specializationCount: number;
+}
+
+/**
+ * Normalizes any conceptual notation alias (`heuser`, `minmax`, `brmodelo`, `chen`, `classic`)
+ * to its canonical school identifier (`"heuser"` or `"chen"`).
+ */
+export function normalizeConceptualNotation(
+  notation?: string | null
+): CanonicalConceptualNotation {
+  if (!notation) return "chen";
+  const norm = notation.trim().toLowerCase();
+  if (
+    norm === "heuser" ||
+    norm === "minmax" ||
+    norm === "min-max" ||
+    norm === "numeric" ||
+    norm === "brmodelo"
+  ) {
+    return "heuser";
+  }
+  return "chen";
+}
+
+/**
+ * Returns true if the given conceptual notation selects the Carlos Alberto Heuser (brModelo) school.
+ */
+export function isHeuserNotation(notation?: string | null): boolean {
+  return normalizeConceptualNotation(notation) === "heuser";
 }
 
 /**
@@ -42,16 +88,87 @@ export function extractMaxCardinality(card: string | null | undefined): string {
   return "1";
 }
 
+function countAttributesRecursive(attrs: Attribute[]): number {
+  let total = 0;
+  for (const attr of attrs || []) {
+    total += 1;
+    if (attr.isComposite && attr.children?.length) {
+      total += countAttributesRecursive(attr.children);
+    }
+  }
+  return total;
+}
+
 /**
- * Converts a Conceptual `ChenAST` explicitly between Classic Chen (`1` / `N` + `--`/`==`)
- * and Look-Across `(min, max)` (`(0,1)`, `(1,1)`, `(0,N)`, `(1,N)` on single lines `--`).
+ * Produces a concrete summary of every visual and structural change that will happen
+ * when converting a Conceptual `ChenAST` to the target modeling school (`"heuser"` or `"chen"`).
+ */
+export function summarizeConceptualConversion(
+  ast: ChenAST,
+  target: ConceptualNotation
+): ConceptualConversionSummary {
+  const from = normalizeConceptualNotation(ast.config?.notation);
+  const to = normalizeConceptualNotation(target);
+
+  const relIds = new Set(ast.relationships.map((r) => r.id));
+  const noteIds = new Set((ast.notes || []).map((n) => n.id));
+
+  let relationshipConnections = 0;
+  let doubleLineConnections = 0;
+  let cardinalitiesToConvert = 0;
+
+  for (const conn of ast.connections) {
+    if (noteIds.has(conn.from) || noteIds.has(conn.to)) continue;
+    const isRelConn =
+      (relIds.has(conn.from) && !relIds.has(conn.to)) ||
+      (relIds.has(conn.to) && !relIds.has(conn.from));
+    if (!isRelConn) continue;
+
+    relationshipConnections++;
+    if (conn.participation === "total") doubleLineConnections++;
+
+    const isMinMax = parseMinMaxCardinality(conn.cardinality) !== null;
+    if (to === "heuser" && !isMinMax) {
+      cardinalitiesToConvert++;
+    } else if (to === "chen" && isMinMax) {
+      cardinalitiesToConvert++;
+    }
+  }
+
+  let attributeCount = 0;
+  for (const ent of ast.entities) {
+    attributeCount += countAttributesRecursive(ent.attributes);
+  }
+  for (const rel of ast.relationships) {
+    attributeCount += countAttributesRecursive(rel.attributes);
+  }
+
+  return {
+    from,
+    to,
+    relationshipConnections,
+    doubleLineConnections,
+    cardinalitiesToConvert,
+    attributeCount,
+    weakEntityCount: ast.entities.filter((e) => e.isWeak).length,
+    identifyingRelationshipCount: ast.relationships.filter((r) => r.isIdentifying).length,
+    specializationCount: ast.specializations.length
+  };
+}
+
+/**
+ * Converts a Conceptual `ChenAST` explicitly between Classic Peter Chen (`1` / `N` + `--`/`==`)
+ * and Carlos Alberto Heuser / brModelo (`(0,1)`, `(1,1)`, `(0,N)`, `(1,N)` on single lines `--`).
  *
- * In binary look-across relationships (brModelo style):
+ * Accepts `"heuser"`, `"minmax"` (alias for `"heuser"`), or `"chen"`.
+ *
+ * In binary look-across relationships (Heuser / brModelo style):
  *   Chen:   Cliente --1-- <Realiza> ==N== Pedido
- *   MinMax: Cliente --(1,1)-- <Realiza> --(0,N)-- Pedido
+ *   Heuser: Cliente --(1,1)-- <Realiza> --(0,N)-- Pedido
  */
 export function convertConceptualNotation(ast: ChenAST, target: ConceptualNotation): ChenAST {
-  ast.config.notation = target;
+  const canonicalTarget = normalizeConceptualNotation(target);
+  ast.config.notation = canonicalTarget;
 
   const relIds = new Set(ast.relationships.map((r) => r.id));
   const noteIds = new Set((ast.notes || []).map((n) => n.id));
@@ -73,7 +190,7 @@ export function convertConceptualNotation(ast: ChenAST, target: ConceptualNotati
   }
 
   for (const conns of byRel.values()) {
-    if (target === "minmax") {
+    if (canonicalTarget === "heuser") {
       if (conns.length === 2) {
         const [c0, c1] = conns;
         const p0 = parseMinMaxCardinality(c0.cardinality);
@@ -98,7 +215,7 @@ export function convertConceptualNotation(ast: ChenAST, target: ConceptualNotati
         }
       }
     } else {
-      // target === "chen"
+      // canonicalTarget === "chen"
       if (conns.length === 2) {
         const [c0, c1] = conns;
         const p0 = parseMinMaxCardinality(c0.cardinality);

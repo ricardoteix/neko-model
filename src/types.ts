@@ -56,7 +56,8 @@ export interface Connection {
   dir?: "left" | "right" | "up" | "down" | null;
 }
 
-export type ConceptualNotation = "chen" | "minmax";
+export type ConceptualNotation = "chen" | "heuser" | "minmax";
+export type CanonicalConceptualNotation = "chen" | "heuser";
 
 export interface DiagramConfig {
   theme?: "default" | "dark" | "forest" | "neutral";
@@ -127,10 +128,12 @@ export interface LayoutOptions {
   attributeRadius?: number;
   attributeSpacing?: number;
   attribute_layout?: "default" | "zigzag" | "classic" | "manual";
+  conceptualNotation?: ConceptualNotation;
 }
 
 export interface RenderOptions {
   theme?: "default" | "dark" | "forest" | "neutral";
   conceptualNotation?: ConceptualNotation;
+  lang?: "pt-br" | "en";
   interactive?: boolean;
 }

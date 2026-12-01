@@ -339,6 +339,21 @@
         <div class="canvas-container">
           <div class="grid-background"></div>
           <div id="canvas-preview" class="canvas-preview" style="width: 100%; height: 100%; display: block; overflow: hidden; position: relative; padding: 0;"></div>
+
+          <!-- Floating Conceptual Notation Linter Badge & Popover -->
+          <div id="conceptual-linter-widget" class="conceptual-linter-widget hidden">
+            <button type="button" id="conceptual-linter-badge" class="linter-badge linter-ok" aria-expanded="false">
+              <span id="conceptual-linter-badge-icon">✓</span>
+              <span id="conceptual-linter-badge-text">Notação consistente</span>
+            </button>
+            <div id="conceptual-linter-popover" class="linter-popover hidden" role="dialog" aria-label="Validação de Notação">
+              <div class="linter-popover-header">
+                <span id="conceptual-linter-popover-title">Validação de Escola Conceitual</span>
+                <button type="button" id="conceptual-linter-normalize-btn" class="btn btn-sm btn-primary hidden">Normalizar tudo</button>
+              </div>
+              <div id="conceptual-linter-list" class="linter-popover-list"></div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -602,6 +617,28 @@
             <button id="sql-btn-done" class="btn">Fechar</button>
             <button id="sql-btn-download" class="btn btn-primary">💾 <span id="lbl-sql-btn-download">Baixar .sql</span></button>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Confirm Conceptual School Conversion Modal -->
+    <div id="notation-convert-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="notation-modal-title">
+      <div class="modal-card notation-convert-card">
+        <div class="modal-header">
+          <div class="modal-icon-wrapper">🔄</div>
+          <div style="flex: 1;">
+            <h3 id="notation-modal-title">Converter Escola Conceitual</h3>
+            <p id="notation-modal-subtitle" class="welcome-modal-subtitle">O diagrama inteiro será adaptado para manter consistência visual e semântica.</p>
+          </div>
+          <button id="notation-modal-close" class="btn-icon" title="Fechar (Esc)">✕</button>
+        </div>
+        <div class="modal-body">
+          <ul id="notation-modal-summary-list" class="notation-convert-list"></ul>
+          <p id="notation-modal-undo-hint" class="notation-convert-hint">ℹ️ Você pode desfazer a qualquer momento com Ctrl+Z.</p>
+        </div>
+        <div class="modal-footer">
+          <button id="notation-modal-cancel" class="btn">Cancelar</button>
+          <button id="notation-modal-confirm" class="btn btn-primary">Converter Diagrama</button>
         </div>
       </div>
     </div>
