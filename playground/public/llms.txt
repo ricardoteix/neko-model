@@ -1,0 +1,138 @@
+# Neko Model
+
+> Declarative ER diagram compiler and interactive Playground for Conceptual (Peter Chen notation) and Logical (Relational / Crow's Foot + numeric cardinality) database modeling, hosted statically on GitHub Pages.
+
+- Playground URL: https://ricardoteix.github.io/neko-model/
+- Standalone ESM Library (Node.js / Browser): https://ricardoteix.github.io/neko-model/lib/neko-model.mjs
+- Repository: https://github.com/ricardoteix/neko-model
+
+---
+
+## 1. Converting Diagrams via URL (`#/convert`) — PNG, SVG, SQL
+
+Because GitHub Pages serves static files, `#/convert` executes client-side in any browser (or headless browser used by an LLM CLI such as `agy`, Playwright, or Puppeteer).
+
+### URL Format
+```
+https://ricardoteix.github.io/neko-model/#/convert?in=<BASE64_UTF8_DSL>&output=PNG
+```
+
+### Query Parameters
+- `in` (required): UTF-8 Base64 or Base64URL-encoded Neko Model DSL (`chenER` or `logicalER`/`modeloLogico`). Spaces decoded from `+`, Base64URL (`-`, `_`), and omitted `=` padding are all accepted.
+- `output` (optional, default `SVG`): `PNG`, `SVG`, or `SQL` (case-insensitive). If `output=SQL` is given a `chenER` conceptual diagram, it is automatically converted to a Logical model before generating SQL DDL.
+- `theme` (optional): `default`, `dark`, `forest`, or `neutral`.
+- `notation` (optional, Logical only): `both`, `crowsfoot`, or `numeric`.
+- `dialect` (optional, SQL only, default `postgresql`): `postgresql`, `mysql`, or `sqlite`.
+- `scale` (optional, PNG only, default `2`): numeric scale factor clamped between `1` and `4`.
+- `filename` (optional, default `neko-diagram`): base filename without extension.
+- `download` (optional, default `true`): set `download=false` to skip automatic browser download (useful in headless automation).
+
+### Headless Browser / LLM CLI Extraction Contract
+When opening `#/convert?in=...&output=PNG&download=false` in a headless browser:
+1. Wait for `#convert-view-overlay[data-status="ready"]` (or `[data-status="error"]`).
+2. Read the converted payload from either:
+   - JavaScript: `window.__NEKO_CONVERT_RESULT__` -> `{ status: "ready", output, mime, filename, base64, text?, width?, height? }`
+   - DOM: `#convert-output-base64` (`<textarea hidden>`) containing pure Base64 bytes, or `#convert-output-img` (`src="data:image/png;base64,..."`) for PNG.
+3. Base64-decode `base64` and write the bytes to a local file (e.g. `diagram.png`, `diagram.svg`, or `schema.sql`).
+
+---
+
+## 2. Terminal-Only Rendering (No Browser / No `npm install`) — SVG & SQL
+
+Terminal agents with `curl` and `node` can download the published standalone ESM bundle directly from GitHub Pages and render SVG or SQL locally:
+
+```bash
+curl -fsSL https://ricardoteix.github.io/neko-model/lib/neko-model.mjs -o /tmp/neko-model.mjs
+node --input-type=module -e '
+  import fs from "node:fs";
+  import { render, parseLogicalDSL, generateSQL } from "/tmp/neko-model.mjs";
+
+  const dsl = `logicalER
+  theme default
+  table Customer {
+    id: int [pk, not null]
+    name: varchar(100) [not null]
+  }
+  table Order {
+    id: int [pk, not null]
+    customer_id: int [fk, not null]
+  }
+  Customer ||..o{ Order : "places"
+  `;
+
+  fs.writeFileSync("diagram.svg", render(dsl));
+  fs.writeFileSync("schema.sql", generateSQL(parseLogicalDSL(dsl), { dialect: "postgresql" }));
+'
+```
+
+Available exports in `lib/neko-model.mjs`:
+- `render(dsl, options?)` -> SVG string (auto-detects `chenER` vs `logicalER`)
+- `detectDiagramKind(dsl)` -> `"conceptual" | "logical"`
+- `parseDSL(dsl)` / `stringifyAST(ast)`
+- `parseLogicalDSL(dsl)` / `stringifyLogicalAST(ast)`
+- `convertConceptualToLogical(conceptualAst, options?)` -> `{ ast, summary }`
+- `generateSQL(logicalAst, { dialect: "postgresql" | "mysql" | "sqlite", onDelete?, includeIfNotExists?, includeDropTables? })` -> SQL DDL string
+
+---
+
+## 3. Neko Model DSL Quick Reference
+
+### Conceptual Model (`chenER`)
+Supports English and Portuguese (`entidade`, `relacionamento`, `especializacao`, `chave`, `multivalorado`, `derivado`, `composto(...)`, `nota`).
+
+```text
+chenER
+theme default
+
+entity Customer {
+  id key
+  name
+  phones multivalued
+  address composite(street, city)
+}
+
+entity Order {
+  order_no key
+  total derived
+}
+
+relationship Places {
+  created_at
+}
+
+Customer -- Places : 1
+Places == Order : N
+
+note N1 "Business rule: every order belongs to a customer"
+N1 .. Order
+```
+
+### Logical Relational Model (`logicalER` / `modeloLogico`)
+Supports English and Portuguese (`tabela`, `tema`, `notacao`, `nota`).
+
+```text
+logicalER
+theme default
+notation both
+
+table Customer {
+  customer_id: int [pk, not null]
+  name: varchar(100) [not null]
+  email: varchar(150) [unique]
+}
+
+table Order {
+  order_id: int [pk, not null]
+  customer_id: int [fk, not null]
+  total: decimal(10,2)
+}
+
+Customer ||..o{ Order : "places"
+
+note N1 "PostgreSQL target schema"
+N1 .. Customer
+```
+
+Relationship line operators (Logical):
+- Left/Right endpoints: `||` (1,1), `|o` / `o|` (0,1), `}|` / `|{` (1,n), `}o` / `o{` (0,n)
+- Line style: `--` (identifying / solid) or `..` (non-identifying / dashed)

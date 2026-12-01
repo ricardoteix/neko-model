@@ -36,6 +36,9 @@ import {
 } from "./i18n";
 import { HELP_ITEMS, HelpCategory, HelpItem } from "./help-examples";
 import { renderLogicalInspector } from "./logical-inspector";
+import { parseConvertHash, buildConvertUrl, ConvertTheme } from "./convert-url";
+import { renderDiagramSvg, svgToPngResult, triggerBlobDownload } from "./exporter";
+import { runConvertRoute, hideConvertView, applyConvertViewI18n } from "./convert-view";
 import { EditorView, basicSetup } from "codemirror";
 import { Compartment } from "@codemirror/state";
 import { getNekoEditorExtensions } from "./neko-lang";
@@ -53,6 +56,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const hamburgerMenu = document.getElementById("hamburger-menu") as HTMLDivElement;
   const btnMenuExportSvg = document.getElementById("btn-menu-export-svg") as HTMLButtonElement;
   const btnMenuExportPng = document.getElementById("btn-menu-export-png") as HTMLButtonElement;
+  const btnMenuCopyLinkPng = document.getElementById("btn-menu-copy-link-png") as HTMLButtonElement;
+  const btnMenuCopyLinkSvg = document.getElementById("btn-menu-copy-link-svg") as HTMLButtonElement;
   const menuPreferencesToggle = document.getElementById("menu-preferences-toggle") as HTMLDivElement;
   const menuPreferencesContent = document.getElementById("menu-preferences-content") as HTMLDivElement;
   const canvasModeSelect = document.getElementById("canvas-mode-select") as HTMLSelectElement;
@@ -121,6 +126,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const exportDropdownMenu = document.getElementById("export-dropdown-menu") as HTMLDivElement;
   const btnExportSvg = document.getElementById("btn-export-svg") as HTMLButtonElement;
   const btnExportPng = document.getElementById("btn-export-png") as HTMLButtonElement;
+  const btnCopyLinkPng = document.getElementById("btn-copy-link-png") as HTMLButtonElement;
+  const btnCopyLinkSvg = document.getElementById("btn-copy-link-svg") as HTMLButtonElement;
   
   const btnZoomIn = document.getElementById("btn-zoom-in") as HTMLButtonElement;
   const btnZoomOut = document.getElementById("btn-zoom-out") as HTMLButtonElement;
@@ -2145,6 +2152,16 @@ document.addEventListener("DOMContentLoaded", () => {
     if (lblExportPng) lblExportPng.textContent = (t.header as any).exportPng || "Exportar PNG";
     if (btnExportPng) btnExportPng.title = (t.header as any).exportPng || "Exportar PNG";
 
+    const lblCopyLinkPng = document.getElementById("lbl-copy-link-png");
+    if (lblCopyLinkPng) lblCopyLinkPng.textContent = (t.header as any).copyLinkPng || "Copiar link PNG";
+    if (btnCopyLinkPng) btnCopyLinkPng.title = (t.header as any).copyLinkPngTitle || "Copiar link PNG";
+
+    const lblCopyLinkSvg = document.getElementById("lbl-copy-link-svg");
+    if (lblCopyLinkSvg) lblCopyLinkSvg.textContent = (t.header as any).copyLinkSvg || "Copiar link SVG";
+    if (btnCopyLinkSvg) btnCopyLinkSvg.title = (t.header as any).copyLinkSvgTitle || "Copiar link SVG";
+
+    applyConvertViewI18n();
+
     const lblBtnHelp = document.getElementById("lbl-btn-help");
     if (lblBtnHelp) lblBtnHelp.textContent = (t.header as any).help || "Guia & Exemplos";
     if (btnHelp) btnHelp.title = (t.header as any).helpTitle || "Guia de Conceitos e Exemplos (Chen ER)";
@@ -2182,6 +2199,12 @@ document.addEventListener("DOMContentLoaded", () => {
       if (lblMenuExportSvg) lblMenuExportSvg.textContent = t.header.exportSvg;
       const lblMenuExportPng = document.getElementById("lbl-menu-export-png");
       if (lblMenuExportPng) lblMenuExportPng.textContent = (t.header as any).exportPng || "Exportar PNG";
+      const lblMenuCopyLinkPng = document.getElementById("lbl-menu-copy-link-png");
+      if (lblMenuCopyLinkPng) lblMenuCopyLinkPng.textContent = (t.header as any).copyLinkPng || "Copiar link PNG";
+      if (btnMenuCopyLinkPng) btnMenuCopyLinkPng.title = (t.header as any).copyLinkPngTitle || "Copiar link PNG";
+      const lblMenuCopyLinkSvg = document.getElementById("lbl-menu-copy-link-svg");
+      if (lblMenuCopyLinkSvg) lblMenuCopyLinkSvg.textContent = (t.header as any).copyLinkSvg || "Copiar link SVG";
+      if (btnMenuCopyLinkSvg) btnMenuCopyLinkSvg.title = (t.header as any).copyLinkSvgTitle || "Copiar link SVG";
       const lblBtnAbout = document.getElementById("lbl-btn-about");
       if (lblBtnAbout) lblBtnAbout.textContent = mT.aboutBtn;
       if (btnAbout) btnAbout.title = mT.aboutTitle;
@@ -3229,105 +3252,51 @@ document.addEventListener("DOMContentLoaded", () => {
       const code = editor.value;
       const theme = themeSelect.value as any;
       const attribute_layout = spacingSelect.value as any;
-      const svgContent = render(code, { theme, attribute_layout, notation: logicalNotation });
-      
-      const blob = new Blob([svgContent], { type: "image/svg+xml;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = diagramKind === "logical" ? "logical-er-diagram.svg" : "chen-er-diagram.svg";
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      const { svg, kind } = renderDiagramSvg(code, { theme, attribute_layout, notation: logicalNotation });
+      const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+      triggerBlobDownload(blob, kind === "logical" ? "logical-er-diagram.svg" : "chen-er-diagram.svg");
     } catch (err: any) {
       alert("Failed to export SVG: " + err.message);
     }
   });
 
   // Export diagram as high-resolution PNG file download
-  btnExportPng?.addEventListener("click", () => {
+  btnExportPng?.addEventListener("click", async () => {
     exportDropdownMenu?.classList.add("hidden");
     try {
       const code = editor.value;
       const theme = themeSelect.value as any;
       const attribute_layout = spacingSelect.value as any;
-      const svgContent = render(code, { theme, attribute_layout, notation: logicalNotation });
-
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(svgContent, "image/svg+xml");
-      const svgEl = doc.querySelector("svg");
-      if (!svgEl) throw new Error("Could not parse SVG document");
-
-      const viewBoxAttr = svgEl.getAttribute("viewBox");
-      let vbWidth = 1000;
-      let vbHeight = 700;
-      if (viewBoxAttr) {
-        const parts = viewBoxAttr.trim().split(/[\s,]+/);
-        if (parts.length === 4) {
-          vbWidth = parseFloat(parts[2]) || 1000;
-          vbHeight = parseFloat(parts[3]) || 700;
-        }
-      }
-
-      // Scale factor 2x (Retina) for ultra-sharp text and lines
-      const scale = 2;
-      const width = Math.max(800, Math.round(vbWidth * scale));
-      const height = Math.max(600, Math.round(vbHeight * scale));
-
-      // Set explicit dimensions on SVG element so browser decodes Image at full resolution
-      svgEl.setAttribute("width", width.toString());
-      svgEl.setAttribute("height", height.toString());
-      const fullSvgContent = new XMLSerializer().serializeToString(svgEl);
-
-      const svgBlob = new Blob([fullSvgContent], { type: "image/svg+xml;charset=utf-8" });
-      const svgUrl = URL.createObjectURL(svgBlob);
-
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          URL.revokeObjectURL(svgUrl);
-          throw new Error("Could not initialize canvas context");
-        }
-
-        // Fill background matching theme
-        if (theme === "dark") {
-          ctx.fillStyle = "#0f172a";
-        } else if (theme === "forest") {
-          ctx.fillStyle = "#064e3b";
-        } else {
-          ctx.fillStyle = "#ffffff";
-        }
-        ctx.fillRect(0, 0, width, height);
-        ctx.drawImage(img, 0, 0, width, height);
-        URL.revokeObjectURL(svgUrl);
-
-        canvas.toBlob((pngBlob) => {
-          if (!pngBlob) return;
-          const pngUrl = URL.createObjectURL(pngBlob);
-          const link = document.createElement("a");
-          link.href = pngUrl;
-          link.download = "chen-er-diagram.png";
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
-          URL.revokeObjectURL(pngUrl);
-        }, "image/png");
-      };
-      img.onerror = () => {
-        URL.revokeObjectURL(svgUrl);
-        alert("Failed to render PNG image from diagram");
-      };
-      img.src = svgUrl;
+      const { svg, kind, effectiveTheme } = renderDiagramSvg(code, { theme, attribute_layout, notation: logicalNotation });
+      const png = await svgToPngResult(svg, effectiveTheme, 2);
+      triggerBlobDownload(png.blob, kind === "logical" ? "logical-er-diagram.png" : "chen-er-diagram.png");
     } catch (err: any) {
       alert("Failed to export PNG: " + err.message);
     }
   });
+
+  // Copy direct conversion URL (#/convert?in=...&output=PNG|SVG)
+  function copyConvertLink(output: "png" | "svg") {
+    exportDropdownMenu?.classList.add("hidden");
+    const baseUrl = window.location.origin + window.location.pathname + window.location.search;
+    const url = buildConvertUrl(baseUrl, editor.value, {
+      output,
+      theme: themeSelect.value as ConvertTheme,
+      notation: diagramKind === "logical" ? logicalNotation : undefined
+    });
+    navigator.clipboard.writeText(url).then(() => {
+      const lblExportImg = document.getElementById("lbl-export-img");
+      const copiedText = (getTranslation().header as any).linkCopied || "Link copiado!";
+      const originalText = lblExportImg?.textContent || (getTranslation().header as any).exportImage || "Exportar Imagem";
+      if (lblExportImg) lblExportImg.textContent = `✓ ${copiedText}`;
+      setTimeout(() => {
+        if (lblExportImg) lblExportImg.textContent = originalText;
+      }, 1800);
+    });
+  }
+
+  btnCopyLinkPng?.addEventListener("click", () => copyConvertLink("png"));
+  btnCopyLinkSvg?.addEventListener("click", () => copyConvertLink("svg"));
 
   // Hamburger Menu toggle and actions
   function toggleHamburgerMenu(show?: boolean) {
@@ -3366,7 +3335,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Close hamburger menu on action item clicks
   const menuActionButtons = [
-    btnNew, btnNewLogical, btnOpenNkm, btnExportNkm, btnMenuExportSql, btnCopy, btnMenuExportSvg, btnMenuExportPng
+    btnNew, btnNewLogical, btnOpenNkm, btnExportNkm, btnMenuExportSql, btnCopy,
+    btnMenuExportSvg, btnMenuExportPng, btnMenuCopyLinkPng, btnMenuCopyLinkSvg
   ];
   menuActionButtons.forEach((btn) => {
     btn?.addEventListener("click", () => {
@@ -3381,6 +3351,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   btnMenuExportPng?.addEventListener("click", () => {
     btnExportPng?.click();
+  });
+
+  btnMenuCopyLinkPng?.addEventListener("click", () => {
+    copyConvertLink("png");
+  });
+
+  btnMenuCopyLinkSvg?.addEventListener("click", () => {
+    copyConvertLink("svg");
   });
 
   // About Modal
@@ -4157,9 +4135,49 @@ document.addEventListener("DOMContentLoaded", () => {
 
   applyI18n();
 
-  // Show welcome modal if not skipped
+  // Handle #/convert?in=<base64>&output=PNG|SVG|SQL hash route
+  function handleHashRoute(): boolean {
+    const req = parseConvertHash(window.location.hash);
+    if (!req) {
+      hideConvertView();
+      return false;
+    }
+
+    // Suppress welcome modal when entering via direct conversion link
+    welcomeModal?.classList.add("hidden");
+
+    void runConvertRoute(req, {
+      onOpenInEditor: (dsl, theme, notation) => {
+        if (theme && themeSelect) {
+          themeSelect.value = theme;
+          updateBodyThemeClass();
+          localStorage.setItem(STORAGE_KEY_THEME, theme);
+        }
+        if (notation && logicalNotationSelect) {
+          logicalNotation = notation;
+          logicalNotationSelect.value = notation;
+          localStorage.setItem(STORAGE_KEY_LOGICAL_NOTATION, notation);
+        }
+        recordState();
+        currentZoom = 1.0;
+        panX = 0;
+        panY = 0;
+        editor.value = dsl;
+        compileDiagram();
+      }
+    });
+    return true;
+  }
+
+  window.addEventListener("hashchange", () => {
+    handleHashRoute();
+  });
+
+  const isConvertRoute = handleHashRoute();
+
+  // Show welcome modal if not skipped and not on #/convert route
   const skipWelcome = localStorage.getItem(STORAGE_KEY_SKIP_WELCOME) === "true";
-  if (!skipWelcome && welcomeModal) {
+  if (!isConvertRoute && !skipWelcome && welcomeModal) {
     welcomeModal.classList.remove("hidden");
   }
 

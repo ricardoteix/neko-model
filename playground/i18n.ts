@@ -39,6 +39,11 @@ export const translations = {
       exportImage: "Exportar Imagem",
       exportSvg: "Exportar SVG",
       exportPng: "Exportar PNG",
+      copyLinkPng: "Copiar link PNG",
+      copyLinkPngTitle: "Copiar link de conversão direta para PNG (#/convert)",
+      copyLinkSvg: "Copiar link SVG",
+      copyLinkSvgTitle: "Copiar link de conversão direta para SVG (#/convert)",
+      linkCopied: "Link copiado!",
       help: "Guia & Exemplos",
       helpTitle: "Guia de Conceitos e Exemplos (Chen ER)",
     },
@@ -251,6 +256,16 @@ export const translations = {
       copied: "SQL Copiado!",
       btnDownload: "Baixar .sql",
       btnClose: "Fechar",
+    },
+    convertView: {
+      title: "Conversor via URL",
+      loading: "Convertendo diagrama...",
+      readyAuto: "Conversão concluída! O download foi iniciado automaticamente.",
+      readyNoDownload: "Conversão concluída! Pronto para visualização ou download.",
+      errorTitle: "Falha na conversão",
+      btnDownloadAgain: "Baixar novamente",
+      btnOpenEditor: "Abrir no Editor",
+      btnBackEditor: "Ir para o Editor",
     }
   },
   "en": {
@@ -291,6 +306,11 @@ export const translations = {
       exportImage: "Export Image",
       exportSvg: "Export SVG",
       exportPng: "Export PNG",
+      copyLinkPng: "Copy PNG Link",
+      copyLinkPngTitle: "Copy direct PNG conversion link (#/convert)",
+      copyLinkSvg: "Copy SVG Link",
+      copyLinkSvgTitle: "Copy direct SVG conversion link (#/convert)",
+      linkCopied: "Link copied!",
       help: "Guide & Examples",
       helpTitle: "Chen ER Concepts Guide and Examples",
     },
@@ -503,6 +523,16 @@ export const translations = {
       copied: "SQL Copied!",
       btnDownload: "Download .sql",
       btnClose: "Close",
+    },
+    convertView: {
+      title: "URL Converter",
+      loading: "Converting diagram...",
+      readyAuto: "Conversion complete! Your download started automatically.",
+      readyNoDownload: "Conversion complete! Ready to preview or download.",
+      errorTitle: "Conversion failed",
+      btnDownloadAgain: "Download again",
+      btnOpenEditor: "Open in Editor",
+      btnBackEditor: "Go to Editor",
     }
   }
 };
