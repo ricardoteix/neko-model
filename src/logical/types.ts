@@ -1,0 +1,93 @@
+import { StyleOverride } from "../types";
+
+export type DiagramKind = "conceptual" | "logical";
+
+export type LogicalCardinality = "1" | "0..1" | "1..N" | "0..N";
+
+export type LogicalNotation = "crowsfoot" | "numeric" | "both";
+
+export interface LogicalColumn {
+  name: string;
+  dataType: string;
+  isPk: boolean;
+  isFk: boolean;
+  isNotNull: boolean;
+  isUnique: boolean;
+  references?: { table: string; column?: string } | null;
+}
+
+export interface LogicalTable {
+  id: string;
+  columns: LogicalColumn[];
+  pos?: { x: number; y: number } | null;
+  style?: StyleOverride | null;
+}
+
+export interface LogicalRelation {
+  id: string;
+  from: string;
+  to: string;
+  fromColumn?: string | null;
+  toColumn?: string | null;
+  fromCard: LogicalCardinality;
+  toCard: LogicalCardinality;
+  identifying: boolean; // true = solid (--), false = dashed (..)
+  label?: string | null;
+  style?: { stroke?: string; strokeWidth?: number } | null;
+}
+
+export interface LogicalConfig {
+  theme?: "default" | "dark" | "forest" | "neutral";
+  notation?: LogicalNotation;
+  [key: string]: any;
+}
+
+export interface LogicalAST {
+  kind: "logical";
+  config: LogicalConfig;
+  tables: LogicalTable[];
+  relations: LogicalRelation[];
+}
+
+export interface PositionedLogicalTable {
+  id: string;
+  x: number; // center X
+  y: number; // center Y
+  width: number;
+  height: number;
+  headerHeight: number;
+  rowHeight: number;
+  columns: LogicalColumn[];
+  style?: StyleOverride | null;
+}
+
+export interface PositionedLogicalRelation {
+  id: string;
+  from: string;
+  to: string;
+  fromColumn?: string | null;
+  toColumn?: string | null;
+  fromCard: LogicalCardinality;
+  toCard: LogicalCardinality;
+  identifying: boolean;
+  label?: string | null;
+  style?: { stroke?: string; strokeWidth?: number } | null;
+  // Exact border anchor points on the source and target tables
+  startPoint: { x: number; y: number; side: "left" | "right" | "top" | "bottom" };
+  endPoint: { x: number; y: number; side: "left" | "right" | "top" | "bottom" };
+}
+
+export interface PositionedLogicalGraph {
+  minX: number;
+  minY: number;
+  width: number;
+  height: number;
+  tables: Map<string, PositionedLogicalTable>;
+  relations: PositionedLogicalRelation[];
+}
+
+export interface LogicalRenderOptions {
+  theme?: "default" | "dark" | "forest" | "neutral";
+  notation?: LogicalNotation;
+  interactive?: boolean;
+}

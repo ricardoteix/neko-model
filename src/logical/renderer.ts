@@ -1,0 +1,562 @@
+import {
+  LogicalCardinality,
+  LogicalNotation,
+  LogicalRenderOptions,
+  PositionedLogicalGraph,
+  PositionedLogicalRelation,
+  PositionedLogicalTable
+} from "./types";
+
+const LOGICAL_THEMES: Record<string, string> = {
+  default: `
+    :root {
+      --logical-bg: #ffffff;
+      --logical-table-fill: #ffffff;
+      --logical-table-stroke: #1e88e5;
+      --logical-header-fill: #e3f2fd;
+      --logical-header-text: #0d47a1;
+      --logical-row-alt: #f8fafc;
+      --logical-row-divider: #e2e8f0;
+      --logical-col-text: #1e293b;
+      --logical-type-text: #64748b;
+      --logical-pk-bg: #fef3c7;
+      --logical-pk-text: #b45309;
+      --logical-fk-bg: #dbeafe;
+      --logical-fk-text: #1d4ed8;
+      --logical-flag-text: #64748b;
+      --logical-line: #37474f;
+      --logical-line-text: #1e293b;
+      --logical-label-bg: #ffffff;
+    }
+  `,
+  dark: `
+    :root {
+      --logical-bg: #121212;
+      --logical-table-fill: #1e1e1e;
+      --logical-table-stroke: #FF5A43;
+      --logical-header-fill: #2a1d1c;
+      --logical-header-text: #ffd6ce;
+      --logical-row-alt: #242424;
+      --logical-row-divider: #333333;
+      --logical-col-text: #e2e8f0;
+      --logical-type-text: #94a3b8;
+      --logical-pk-bg: #451a03;
+      --logical-pk-text: #fbbf24;
+      --logical-fk-bg: #1e3a5f;
+      --logical-fk-text: #93c5fd;
+      --logical-flag-text: #94a3b8;
+      --logical-line: #90a4ae;
+      --logical-line-text: #e2e8f0;
+      --logical-label-bg: #1e1e1e;
+    }
+  `,
+  forest: `
+    :root {
+      --logical-bg: #f4f6f0;
+      --logical-table-fill: #ffffff;
+      --logical-table-stroke: #2e7d32;
+      --logical-header-fill: #e8f5e9;
+      --logical-header-text: #1b5e20;
+      --logical-row-alt: #f7faf6;
+      --logical-row-divider: #dce5d8;
+      --logical-col-text: #263238;
+      --logical-type-text: #546e7a;
+      --logical-pk-bg: #fff8e1;
+      --logical-pk-text: #e65100;
+      --logical-fk-bg: #e8f5e9;
+      --logical-fk-text: #2e7d32;
+      --logical-flag-text: #607d8b;
+      --logical-line: #4e342e;
+      --logical-line-text: #3e2723;
+      --logical-label-bg: #f4f6f0;
+    }
+  `,
+  neutral: `
+    :root {
+      --logical-bg: #ffffff;
+      --logical-table-fill: #ffffff;
+      --logical-table-stroke: #000000;
+      --logical-header-fill: #efefef;
+      --logical-header-text: #000000;
+      --logical-row-alt: #fafafa;
+      --logical-row-divider: #d4d4d4;
+      --logical-col-text: #000000;
+      --logical-type-text: #404040;
+      --logical-pk-bg: #e5e5e5;
+      --logical-pk-text: #000000;
+      --logical-fk-bg: #e5e5e5;
+      --logical-fk-text: #000000;
+      --logical-flag-text: #525252;
+      --logical-line: #000000;
+      --logical-line-text: #000000;
+      --logical-label-bg: #ffffff;
+    }
+  `
+};
+
+const LOGICAL_BASE_STYLES = `
+  svg.logical-er-diagram {
+    background-color: var(--logical-bg);
+    font-family: 'Outfit', 'Inter', 'Segoe UI', Roboto, sans-serif;
+  }
+  svg.logical-er-diagram.interactive {
+    background-color: transparent !important;
+  }
+  .logical-table-card {
+    fill: var(--logical-table-fill);
+    stroke: var(--logical-table-stroke);
+    stroke-width: 1.8px;
+  }
+  .logical-table-header {
+    fill: var(--logical-header-fill);
+  }
+  .logical-table-header-line {
+    stroke: var(--logical-table-stroke);
+    stroke-width: 1.4px;
+  }
+  .logical-table-title {
+    fill: var(--logical-header-text);
+    font-size: 13px;
+    font-weight: 700;
+    text-anchor: middle;
+    dominant-baseline: middle;
+    user-select: none;
+  }
+  .logical-row-alt {
+    fill: var(--logical-row-alt);
+  }
+  .logical-row-divider {
+    stroke: var(--logical-row-divider);
+    stroke-width: 1px;
+  }
+  .logical-col-name {
+    fill: var(--logical-col-text);
+    font-size: 12px;
+    font-weight: 500;
+    dominant-baseline: middle;
+    user-select: none;
+  }
+  .logical-col-name.is-pk {
+    font-weight: 700;
+    text-decoration: underline;
+  }
+  .logical-col-type {
+    fill: var(--logical-type-text);
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 11px;
+    text-anchor: end;
+    dominant-baseline: middle;
+    user-select: none;
+  }
+  .logical-badge-pk-bg {
+    fill: var(--logical-pk-bg);
+  }
+  .logical-badge-pk-text {
+    fill: var(--logical-pk-text);
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 9px;
+    font-weight: 700;
+    text-anchor: middle;
+    dominant-baseline: middle;
+    user-select: none;
+  }
+  .logical-badge-fk-bg {
+    fill: var(--logical-fk-bg);
+  }
+  .logical-badge-fk-text {
+    fill: var(--logical-fk-text);
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 9px;
+    font-weight: 700;
+    text-anchor: middle;
+    dominant-baseline: middle;
+    user-select: none;
+  }
+  .logical-flag-text {
+    fill: var(--logical-flag-text);
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 9px;
+    font-weight: 600;
+    text-anchor: end;
+    dominant-baseline: middle;
+    user-select: none;
+  }
+  .logical-empty-cols {
+    fill: var(--logical-type-text);
+    font-size: 11px;
+    font-style: italic;
+    text-anchor: middle;
+    dominant-baseline: middle;
+    user-select: none;
+  }
+  .logical-edge-path {
+    fill: none;
+    stroke: var(--logical-line);
+    stroke-width: 1.8px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .logical-edge-path.non-identifying {
+    stroke-dasharray: 6 4;
+  }
+  .logical-edge-hit {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 14px;
+    cursor: pointer;
+  }
+  .logical-crowsfoot-stroke {
+    fill: none;
+    stroke: var(--logical-line);
+    stroke-width: 1.8px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .logical-crowsfoot-circle {
+    fill: var(--logical-label-bg);
+    stroke: var(--logical-line);
+    stroke-width: 1.8px;
+  }
+  .logical-card-label {
+    fill: var(--logical-line-text);
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    text-anchor: middle;
+    dominant-baseline: middle;
+    paint-order: stroke;
+    stroke: var(--logical-label-bg);
+    stroke-width: 4px;
+    stroke-linejoin: round;
+    user-select: none;
+  }
+  .logical-rel-label {
+    fill: var(--logical-line-text);
+    font-size: 11px;
+    font-weight: 600;
+    text-anchor: middle;
+    dominant-baseline: middle;
+    paint-order: stroke;
+    stroke: var(--logical-label-bg);
+    stroke-width: 5px;
+    stroke-linejoin: round;
+    user-select: none;
+  }
+  .node-group.interactive {
+    cursor: move;
+  }
+  .node-group.interactive.selected .logical-table-card {
+    stroke: #FF5A43 !important;
+    stroke-width: 3px !important;
+  }
+  .edge-group.selected .logical-edge-path,
+  .edge-group.selected .logical-crowsfoot-stroke {
+    stroke: #FF5A43 !important;
+    stroke-width: 2.6px !important;
+  }
+  .edge-group.selected .logical-crowsfoot-circle {
+    stroke: #FF5A43 !important;
+  }
+  .node-group.interactive .conn-port {
+    fill: #ffffff;
+    stroke: #FF5A43;
+    stroke-width: 1.5px;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    cursor: crosshair;
+  }
+  .node-group.interactive:hover .conn-port,
+  .node-group.interactive .conn-port:hover {
+    opacity: 0.9;
+  }
+`;
+
+function escapeXml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function formatNumericCardinality(card: LogicalCardinality): string {
+  switch (card) {
+    case "1":
+      return "(1,1)";
+    case "0..1":
+      return "(0,1)";
+    case "1..N":
+      return "(1,n)";
+    case "0..N":
+      return "(0,n)";
+  }
+}
+
+function getSideNormal(side: "left" | "right" | "top" | "bottom"): { ux: number; uy: number } {
+  switch (side) {
+    case "left":
+      return { ux: -1, uy: 0 };
+    case "right":
+      return { ux: 1, uy: 0 };
+    case "top":
+      return { ux: 0, uy: -1 };
+    case "bottom":
+      return { ux: 0, uy: 1 };
+  }
+}
+
+function drawCrowsFootSymbol(
+  pt: { x: number; y: number; side: "left" | "right" | "top" | "bottom" },
+  card: LogicalCardinality
+): string {
+  const { ux, uy } = getSideNormal(pt.side);
+  // Perpendicular vector
+  const nx = -uy;
+  const ny = ux;
+  const p = (dist: number, perp: number) => ({
+    x: Number((pt.x + ux * dist + nx * perp).toFixed(1)),
+    y: Number((pt.y + uy * dist + ny * perp).toFixed(1))
+  });
+
+  const tick = (dist: number, halfLen = 7) => {
+    const a = p(dist, -halfLen);
+    const b = p(dist, halfLen);
+    return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="logical-crowsfoot-stroke" />`;
+  };
+
+  const circle = (dist: number, r = 4.5) => {
+    const c = p(dist, 0);
+    return `<circle cx="${c.x}" cy="${c.y}" r="${r}" class="logical-crowsfoot-circle" />`;
+  };
+
+  const foot = (fanDist = 13, halfSpread = 7.5) => {
+    const apex = p(fanDist, 0);
+    const top = p(1, -halfSpread);
+    const bot = p(1, halfSpread);
+    return `<path d="M ${top.x} ${top.y} L ${apex.x} ${apex.y} L ${bot.x} ${bot.y}" class="logical-crowsfoot-stroke" />`;
+  };
+
+  switch (card) {
+    case "1":
+      return `${tick(7, 7)}\n    ${tick(13, 7)}`;
+    case "0..1":
+      return `${tick(7, 7)}\n    ${circle(16.5, 4.5)}`;
+    case "1..N":
+      return `${foot(13, 7.5)}\n    ${tick(16, 7)}`;
+    case "0..N":
+      return `${foot(13, 7.5)}\n    ${circle(20, 4.5)}`;
+  }
+}
+
+function drawNumericCardLabel(
+  pt: { x: number; y: number; side: "left" | "right" | "top" | "bottom" },
+  card: LogicalCardinality,
+  hasCrowsFoot: boolean
+): string {
+  const { ux, uy } = getSideNormal(pt.side);
+  const dist = hasCrowsFoot ? 34 : 24;
+  // Offset neatly perpendicular to stub so it doesn't sit on top of the line
+  const offsetX = ux !== 0 ? ux * dist : 22;
+  const offsetY = uy !== 0 ? uy * dist : -13;
+  const lx = Number((pt.x + offsetX).toFixed(1));
+  const ly = Number((pt.y + offsetY).toFixed(1));
+
+  return `<text x="${lx}" y="${ly}" class="logical-card-label">${formatNumericCardinality(card)}</text>`;
+}
+
+function drawLogicalRelation(
+  rel: PositionedLogicalRelation,
+  notation: LogicalNotation
+): string {
+  const s = rel.startPoint;
+  const e = rel.endPoint;
+  const sNorm = getSideNormal(s.side);
+  const eNorm = getSideNormal(e.side);
+  const stub = 28;
+
+  const s1 = { x: s.x + sNorm.ux * stub, y: s.y + sNorm.uy * stub };
+  const e1 = { x: e.x + eNorm.ux * stub, y: e.y + eNorm.uy * stub };
+
+  let d: string;
+  let midX: number;
+  let midY: number;
+
+  if (rel.from === rel.to) {
+    // Self-relation loop cleanly around bottom-right corner
+    const cornerX = s1.x + 24;
+    const cornerY = e1.y + 24;
+    d = `M ${s.x} ${s.y} L ${cornerX} ${s.y} L ${cornerX} ${cornerY} L ${e.x} ${cornerY} L ${e.x} ${e.y}`;
+    midX = cornerX;
+    midY = (s.y + cornerY) / 2;
+  } else if (
+    (s.side === "left" || s.side === "right") &&
+    (e.side === "left" || e.side === "right")
+  ) {
+    const mx = Number(((s1.x + e1.x) / 2).toFixed(1));
+    d = `M ${s.x} ${s.y} L ${s1.x} ${s1.y} L ${mx} ${s1.y} L ${mx} ${e1.y} L ${e1.x} ${e1.y} L ${e.x} ${e.y}`;
+    midX = mx;
+    midY = (s1.y + e1.y) / 2;
+  } else if (
+    (s.side === "top" || s.side === "bottom") &&
+    (e.side === "top" || e.side === "bottom")
+  ) {
+    const my = Number(((s1.y + e1.y) / 2).toFixed(1));
+    d = `M ${s.x} ${s.y} L ${s1.x} ${s1.y} L ${s1.x} ${my} L ${e1.x} ${my} L ${e1.x} ${e1.y} L ${e.x} ${e.y}`;
+    midX = (s1.x + e1.x) / 2;
+    midY = my;
+  } else {
+    d = `M ${s.x} ${s.y} L ${s1.x} ${s1.y} L ${e1.x} ${e1.y} L ${e.x} ${e.y}`;
+    midX = (s1.x + e1.x) / 2;
+    midY = (s1.y + e1.y) / 2;
+  }
+
+  const showCrowsFoot = notation === "crowsfoot" || notation === "both";
+  const showNumeric = notation === "numeric" || notation === "both";
+
+  const dashedClass = rel.identifying ? "" : " non-identifying";
+  let parts = `  <g class="edge-group logical-edge" data-id="${escapeXml(rel.id)}" data-from="${escapeXml(rel.from)}" data-to="${escapeXml(rel.to)}">\n`;
+  parts += `    <path d="${d}" class="logical-edge-hit" />\n`;
+  parts += `    <path d="${d}" class="logical-edge-path${dashedClass}" />\n`;
+
+  if (showCrowsFoot) {
+    parts += `    ${drawCrowsFootSymbol(s, rel.fromCard)}\n`;
+    parts += `    ${drawCrowsFootSymbol(e, rel.toCard)}\n`;
+  }
+
+  if (showNumeric) {
+    parts += `    ${drawNumericCardLabel(s, rel.fromCard, showCrowsFoot)}\n`;
+    parts += `    ${drawNumericCardLabel(e, rel.toCard, showCrowsFoot)}\n`;
+  }
+
+  if (rel.label) {
+    parts += `    <text x="${midX.toFixed(1)}" y="${(midY - 8).toFixed(1)}" class="logical-rel-label">${escapeXml(rel.label)}</text>\n`;
+  }
+
+  parts += `  </g>\n`;
+  return parts;
+}
+
+function drawLogicalTable(table: PositionedLogicalTable, interactive: boolean): string {
+  const left = table.x - table.width / 2;
+  const top = table.y - table.height / 2;
+  const w = table.width;
+  const h = table.height;
+  const hh = table.headerHeight;
+  const rh = table.rowHeight;
+  const r = 6;
+
+  const customStroke = table.style?.stroke ? `stroke: ${table.style.stroke};` : "";
+  const customHeaderFill = table.style?.fill ? `fill: ${table.style.fill};` : "";
+  const customTitleColor = table.style?.text ? `fill: ${table.style.text};` : "";
+
+  const gAttr = `class="node-group${interactive ? " interactive" : ""}" data-id="${escapeXml(table.id)}" data-type="table"`;
+
+  // Header rounded top corners path
+  const headerPath = `M ${left + r} ${top} L ${left + w - r} ${top} Q ${left + w} ${top} ${left + w} ${top + r} L ${left + w} ${top + hh} L ${left} ${top + hh} L ${left} ${top + r} Q ${left} ${top} ${left + r} ${top} Z`;
+
+  let out = `  <g id="node_${escapeXml(table.id)}" ${gAttr}>\n`;
+  // Outer card background
+  out += `    <rect x="${left}" y="${top}" width="${w}" height="${h}" rx="${r}" class="logical-table-card" ${customStroke ? `style="${customStroke}"` : ""} />\n`;
+  // Header strip
+  out += `    <path d="${headerPath}" class="logical-table-header" ${customHeaderFill ? `style="${customHeaderFill}"` : ""} />\n`;
+  // Re-stroke card border cleanly over header corners
+  out += `    <rect x="${left}" y="${top}" width="${w}" height="${h}" rx="${r}" fill="none" class="logical-table-card" ${customStroke ? `style="${customStroke}"` : ""} />\n`;
+  // Header bottom divider
+  out += `    <line x1="${left}" y1="${top + hh}" x2="${left + w}" y2="${top + hh}" class="logical-table-header-line" ${customStroke ? `style="${customStroke}"` : ""} />\n`;
+  // Title
+  out += `    <text x="${table.x}" y="${top + hh / 2 + 1}" class="logical-table-title" ${customTitleColor ? `style="${customTitleColor}"` : ""}>${escapeXml(table.id)}</text>\n`;
+
+  if (table.columns.length === 0) {
+    out += `    <text x="${table.x}" y="${top + hh + rh / 2}" class="logical-empty-cols">(sem colunas)</text>\n`;
+  } else {
+    table.columns.forEach((col, idx) => {
+      const rowTop = top + hh + idx * rh;
+      const rowMidY = rowTop + rh / 2 + 0.5;
+
+      if (idx % 2 === 1) {
+        out += `    <rect x="${left + 1.5}" y="${rowTop}" width="${w - 3}" height="${rh}" class="logical-row-alt" />\n`;
+      }
+      if (idx > 0) {
+        out += `    <line x1="${left + 1}" y1="${rowTop}" x2="${left + w - 1}" y2="${rowTop}" class="logical-row-divider" />\n`;
+      }
+
+      let cursorX = left + 10;
+
+      if (col.isPk) {
+        out += `    <rect x="${cursorX}" y="${rowMidY - 8}" width="24" height="16" rx="3" class="logical-badge-pk-bg" />\n`;
+        out += `    <text x="${cursorX + 12}" y="${rowMidY + 0.5}" class="logical-badge-pk-text">PK</text>\n`;
+        cursorX += 28;
+      }
+
+      if (col.isFk) {
+        out += `    <rect x="${cursorX}" y="${rowMidY - 8}" width="24" height="16" rx="3" class="logical-badge-fk-bg" />\n`;
+        out += `    <text x="${cursorX + 12}" y="${rowMidY + 0.5}" class="logical-badge-fk-text">FK</text>\n`;
+        cursorX += 28;
+      }
+
+      if (col.isPk || col.isFk) {
+        cursorX += 2;
+      }
+
+      const nameClass = col.isPk ? "logical-col-name is-pk" : "logical-col-name";
+      out += `    <text x="${cursorX}" y="${rowMidY}" class="${nameClass}">${escapeXml(col.name)}</text>\n`;
+
+      // Right side: flags (NN / UQ) + dataType
+      let rightX = left + w - 10;
+      const flags: string[] = [];
+      if (col.isNotNull) flags.push("NN");
+      if (col.isUnique) flags.push("UQ");
+
+      if (flags.length > 0) {
+        const flagStr = flags.join(" ");
+        out += `    <text x="${rightX}" y="${rowMidY}" class="logical-flag-text">${flagStr}</text>\n`;
+        rightX -= flagStr.length * 6.5 + 8;
+      }
+
+      if (col.dataType) {
+        out += `    <text x="${rightX}" y="${rowMidY}" class="logical-col-type">${escapeXml(col.dataType)}</text>\n`;
+      }
+    });
+  }
+
+  if (interactive) {
+    out += `    <circle cx="${table.x}" cy="${top}" r="6" class="conn-port port-top" data-port="top" />\n`;
+    out += `    <circle cx="${left + w}" cy="${table.y}" r="6" class="conn-port port-right" data-port="right" />\n`;
+    out += `    <circle cx="${table.x}" cy="${top + h}" r="6" class="conn-port port-bottom" data-port="bottom" />\n`;
+    out += `    <circle cx="${left}" cy="${table.y}" r="6" class="conn-port port-left" data-port="left" />\n`;
+  }
+
+  out += `  </g>\n`;
+  return out;
+}
+
+/**
+ * Renders a PositionedLogicalGraph into a standalone SVG string.
+ */
+export function renderLogicalSVG(
+  graph: PositionedLogicalGraph,
+  options: LogicalRenderOptions = {}
+): string {
+  const themeName = options.theme || "default";
+  const themeCSS = LOGICAL_THEMES[themeName] || LOGICAL_THEMES.default;
+  const notation: LogicalNotation = options.notation || "both";
+  const interactive = Boolean(options.interactive);
+  const interactiveClass = interactive ? " interactive" : "";
+
+  let output = `<svg class="logical-er-diagram${interactiveClass}" xmlns="http://www.w3.org/2000/svg" viewBox="${graph.minX} ${graph.minY} ${graph.width} ${graph.height}" width="100%" height="100%">\n`;
+  output += `  <style>\n${themeCSS}\n${LOGICAL_BASE_STYLES}\n  </style>\n\n`;
+
+  // Draw relations behind tables
+  for (const rel of graph.relations) {
+    output += drawLogicalRelation(rel, notation);
+  }
+
+  // Draw tables on top
+  for (const table of graph.tables.values()) {
+    output += drawLogicalTable(table, interactive);
+  }
+
+  output += `</svg>`;
+  return output;
+}
