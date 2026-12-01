@@ -16,7 +16,8 @@ const DECLARATION_KEYWORDS = new Set([
   "relationship", "relacionamento",
   "identifying_relationship", "relacionamento_identificador",
   "specialization", "especializacao",
-  "table", "tabela"
+  "table", "tabela",
+  "note", "nota"
 ]);
 
 const MODIFIER_KEYWORDS = new Set([

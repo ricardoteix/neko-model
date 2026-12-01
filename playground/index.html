@@ -41,6 +41,10 @@
               <span class="menu-item-icon">💾</span>
               <span id="lbl-btn-export-nkm" class="menu-item-label">Exportar .nkm</span>
             </button>
+            <button id="btn-menu-export-sql" class="dropdown-item menu-action-btn hidden" title="Exportar SQL DDL">
+              <span class="menu-item-icon">🧾</span>
+              <span id="lbl-menu-export-sql" class="menu-item-label">Exportar SQL</span>
+            </button>
             <button id="btn-copy" class="dropdown-item menu-action-btn" title="Copiar Código">
               <span class="menu-item-icon">📋</span>
               <span id="lbl-btn-copy" class="menu-item-label">Copiar Código</span>
@@ -159,6 +163,16 @@
           <span id="diagram-mode-icon">🔷</span>
           <span id="diagram-mode-label">Conceitual</span>
         </span>
+
+        <button id="btn-convert-logical" class="btn btn-sm btn-convert-logical" title="Converter diagrama Conceitual (Chen) para Modelo Lógico (Relacional)">
+          <span>⚡</span>
+          <span id="lbl-btn-convert-logical">Gerar Lógico</span>
+        </button>
+
+        <button id="btn-export-sql" class="btn btn-sm btn-export-sql hidden" title="Gerar e exportar código SQL DDL (CREATE TABLE)">
+          <span>🧾</span>
+          <span id="lbl-btn-export-sql">Exportar SQL</span>
+        </button>
       </div>
 
       <div class="controls-section">
@@ -251,6 +265,11 @@
           <button class="tool-btn logical-tool hidden" id="tool-btn-table" data-tool="table" title="Adicionar Tabela">
             <span class="tool-icon">⊞</span>
             <span class="tool-label" id="tool-lbl-table">Tabela</span>
+          </button>
+          <div class="tool-divider"></div>
+          <button class="tool-btn" id="tool-btn-note" data-tool="note" title="Adicionar Nota / Anotação">
+            <span class="tool-icon">📝</span>
+            <span class="tool-label" id="tool-lbl-note">Nota</span>
           </button>
         </div>
         <div class="toolbox-footer">
@@ -446,6 +465,128 @@
         </div>
         <div class="modal-footer about-modal-footer">
           <button id="about-btn-done" class="btn btn-primary">Fechar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Convert Conceptual to Logical Modal -->
+    <div id="convert-logical-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="convert-modal-title">
+      <div class="modal-card convert-modal-card">
+        <div class="modal-header">
+          <div class="modal-icon-wrapper">⚡</div>
+          <div style="flex: 1;">
+            <h3 id="convert-modal-title">Converter Conceitual → Lógico</h3>
+            <p id="convert-modal-subtitle" class="welcome-modal-subtitle">Mapeamento automático de Entidades, Relacionamentos, Atributos e Especializações</p>
+          </div>
+          <button id="convert-btn-close" class="btn-icon" title="Fechar (Esc)">✕</button>
+        </div>
+
+        <div class="modal-body convert-modal-body">
+          <div class="inspector-group" id="convert-spec-group">
+            <label for="convert-spec-strategy" id="lbl-convert-spec-strategy">Estratégia para Especialização / Generalização:</label>
+            <select id="convert-spec-strategy">
+              <option value="super-and-sub" id="opt-spec-super-sub" selected>Superclasse + Subclasses (Padrão universal — PK+FK)</option>
+              <option value="single-table" id="opt-spec-single">Tabela Única (mescla subclasses com coluna tipo)</option>
+              <option value="table-per-subclass" id="opt-spec-per-sub">Tabela por Subclasse (copia atributos da superclasse)</option>
+            </select>
+          </div>
+
+          <div class="inspector-group">
+            <label class="inspector-checkbox">
+              <input type="checkbox" id="convert-chk-derived" />
+              <span id="lbl-convert-derived">Incluir atributos derivados como colunas</span>
+            </label>
+            <p class="inspector-hint" id="lbl-convert-derived-hint">Por padrão, atributos derivados são omitidos pois são calculados em consulta.</p>
+          </div>
+
+          <div class="convert-preview-box">
+            <h4 id="lbl-convert-preview-title">Prévia da Conversão</h4>
+            <div class="convert-summary-grid">
+              <div class="convert-stat-card">
+                <span class="convert-stat-value" id="convert-stat-tables">0</span>
+                <span class="convert-stat-label" id="lbl-stat-tables">Tabelas</span>
+              </div>
+              <div class="convert-stat-card">
+                <span class="convert-stat-value" id="convert-stat-assoc">0</span>
+                <span class="convert-stat-label" id="lbl-stat-assoc">Associativas N:M</span>
+              </div>
+              <div class="convert-stat-card">
+                <span class="convert-stat-value" id="convert-stat-multi">0</span>
+                <span class="convert-stat-label" id="lbl-stat-multi">Multivaloradas</span>
+              </div>
+              <div class="convert-stat-card">
+                <span class="convert-stat-value" id="convert-stat-rels">0</span>
+                <span class="convert-stat-label" id="lbl-stat-rels">Relacionamentos</span>
+              </div>
+            </div>
+            <div id="convert-tables-preview" class="convert-tables-preview"></div>
+            <ul id="convert-notes-list" class="convert-notes-list hidden"></ul>
+          </div>
+
+          <p class="inspector-hint" id="lbl-convert-undo-hint">Dica: o diagrama Conceitual original fica salvo no histórico — use Ctrl+Z a qualquer momento para voltar.</p>
+        </div>
+
+        <div class="modal-footer">
+          <button id="convert-btn-cancel" class="btn">Cancelar</button>
+          <button id="convert-btn-confirm" class="btn btn-primary">Converter e Abrir no Editor Lógico</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Export SQL DDL Modal -->
+    <div id="export-sql-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="sql-modal-title">
+      <div class="modal-card sql-modal-card">
+        <div class="modal-header">
+          <div class="modal-icon-wrapper">🧾</div>
+          <div style="flex: 1;">
+            <h3 id="sql-modal-title">Exportar SQL DDL</h3>
+            <p id="sql-modal-subtitle" class="welcome-modal-subtitle">Script CREATE TABLE gerado automaticamente em ordem de dependência</p>
+          </div>
+          <button id="sql-btn-close" class="btn-icon" title="Fechar (Esc)">✕</button>
+        </div>
+
+        <div class="modal-body sql-modal-body">
+          <div class="sql-options-grid">
+            <div class="inspector-group">
+              <label for="sql-dialect-select" id="lbl-sql-dialect">Dialeto SQL:</label>
+              <select id="sql-dialect-select">
+                <option value="postgresql" selected>PostgreSQL</option>
+                <option value="mysql">MySQL (InnoDB)</option>
+                <option value="sqlite">SQLite</option>
+              </select>
+            </div>
+
+            <div class="inspector-group">
+              <label for="sql-ondelete-select" id="lbl-sql-ondelete">Ação ON DELETE nas FKs:</label>
+              <select id="sql-ondelete-select">
+                <option value="NO ACTION" id="opt-ondelete-none" selected>Padrão (omitir cláusula)</option>
+                <option value="RESTRICT">RESTRICT</option>
+                <option value="CASCADE">CASCADE</option>
+                <option value="SET NULL">SET NULL</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="sql-checkboxes-row">
+            <label class="inspector-checkbox">
+              <input type="checkbox" id="sql-chk-ifnotexists" checked />
+              <span id="lbl-sql-ifnotexists">Usar IF NOT EXISTS</span>
+            </label>
+            <label class="inspector-checkbox">
+              <input type="checkbox" id="sql-chk-drop" />
+              <span id="lbl-sql-drop">Incluir DROP TABLE IF EXISTS no início</span>
+            </label>
+          </div>
+
+          <pre class="sql-code-preview"><code id="sql-code-output"></code></pre>
+        </div>
+
+        <div class="modal-footer sql-modal-footer">
+          <button id="sql-btn-copy" class="btn">📋 <span id="lbl-sql-btn-copy">Copiar SQL</span></button>
+          <div style="display: flex; gap: 8px;">
+            <button id="sql-btn-done" class="btn">Fechar</button>
+            <button id="sql-btn-download" class="btn btn-primary">💾 <span id="lbl-sql-btn-download">Baixar .sql</span></button>
+          </div>
         </div>
       </div>
     </div>

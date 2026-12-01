@@ -7,6 +7,14 @@ import {
   parseLogicalDSL,
   stringifyLogicalAST,
   layoutLogicalDiagram,
+  renderLogicalRelationInner,
+  convertConceptualToLogical,
+  SpecializationStrategy,
+  generateSQL,
+  SqlDialect,
+  SqlOnDeleteAction,
+  DEFAULT_NOTE_FILL,
+  DiagramNote,
   DiagramKind,
   LogicalAST,
   LogicalNotation
@@ -39,6 +47,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const STORAGE_KEY_GRID_COLOR = "neko_model_grid_color";
   const STORAGE_KEY_CANVAS_MODE = "neko_model_canvas_mode";
   const STORAGE_KEY_LOGICAL_NOTATION = "neko_model_logical_notation";
+  const STORAGE_KEY_SQL_DIALECT = "neko_model_sql_dialect";
 
   const btnMenu = document.getElementById("btn-menu") as HTMLButtonElement;
   const hamburgerMenu = document.getElementById("hamburger-menu") as HTMLDivElement;
@@ -55,6 +64,33 @@ document.addEventListener("DOMContentLoaded", () => {
   const diagramModeBadge = document.getElementById("diagram-mode-badge") as HTMLSpanElement;
   const diagramModeIcon = document.getElementById("diagram-mode-icon") as HTMLSpanElement;
   const diagramModeLabel = document.getElementById("diagram-mode-label") as HTMLSpanElement;
+  const btnConvertLogical = document.getElementById("btn-convert-logical") as HTMLButtonElement;
+  const convertLogicalModal = document.getElementById("convert-logical-modal") as HTMLDivElement;
+  const convertSpecGroup = document.getElementById("convert-spec-group") as HTMLDivElement;
+  const convertSpecStrategy = document.getElementById("convert-spec-strategy") as HTMLSelectElement;
+  const convertChkDerived = document.getElementById("convert-chk-derived") as HTMLInputElement;
+  const convertStatTables = document.getElementById("convert-stat-tables") as HTMLElement;
+  const convertStatAssoc = document.getElementById("convert-stat-assoc") as HTMLElement;
+  const convertStatMulti = document.getElementById("convert-stat-multi") as HTMLElement;
+  const convertStatRels = document.getElementById("convert-stat-rels") as HTMLElement;
+  const convertTablesPreview = document.getElementById("convert-tables-preview") as HTMLDivElement;
+  const convertNotesList = document.getElementById("convert-notes-list") as HTMLUListElement;
+  const convertBtnClose = document.getElementById("convert-btn-close") as HTMLButtonElement;
+  const convertBtnCancel = document.getElementById("convert-btn-cancel") as HTMLButtonElement;
+  const convertBtnConfirm = document.getElementById("convert-btn-confirm") as HTMLButtonElement;
+
+  const btnExportSql = document.getElementById("btn-export-sql") as HTMLButtonElement;
+  const btnMenuExportSql = document.getElementById("btn-menu-export-sql") as HTMLButtonElement;
+  const exportSqlModal = document.getElementById("export-sql-modal") as HTMLDivElement;
+  const sqlDialectSelect = document.getElementById("sql-dialect-select") as HTMLSelectElement;
+  const sqlOnDeleteSelect = document.getElementById("sql-ondelete-select") as HTMLSelectElement;
+  const sqlChkIfNotExists = document.getElementById("sql-chk-ifnotexists") as HTMLInputElement;
+  const sqlChkDrop = document.getElementById("sql-chk-drop") as HTMLInputElement;
+  const sqlCodeOutput = document.getElementById("sql-code-output") as HTMLElement;
+  const sqlBtnCopy = document.getElementById("sql-btn-copy") as HTMLButtonElement;
+  const sqlBtnDownload = document.getElementById("sql-btn-download") as HTMLButtonElement;
+  const sqlBtnClose = document.getElementById("sql-btn-close") as HTMLButtonElement;
+  const sqlBtnDone = document.getElementById("sql-btn-done") as HTMLButtonElement;
 
   const inputGridColor = document.getElementById("input-grid-color") as HTMLInputElement;
   const btnGridSubtle = document.getElementById("btn-grid-subtle") as HTMLButtonElement;
@@ -151,6 +187,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const welcomeBtnStart = document.getElementById("welcome-btn-start") as HTMLButtonElement;
 
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  let isProgrammaticEditorUpdate = false;
   const themeCompartment = new Compartment();
   const isDarkInit = document.body.classList.contains("dark") || themeSelect?.value === "dark";
 
@@ -160,7 +197,7 @@ document.addEventListener("DOMContentLoaded", () => {
       basicSetup,
       themeCompartment.of(getNekoEditorExtensions(isDarkInit)),
       EditorView.updateListener.of((update) => {
-        if (update.docChanged) {
+        if (update.docChanged && !isProgrammaticEditorUpdate) {
           if (debounceTimer) clearTimeout(debounceTimer);
           debounceTimer = setTimeout(compileDiagram, 250);
         }
@@ -174,9 +211,14 @@ document.addEventListener("DOMContentLoaded", () => {
     },
     set value(newVal: string) {
       if (cmEditor.state.doc.toString() === newVal) return;
-      cmEditor.dispatch({
-        changes: { from: 0, to: cmEditor.state.doc.length, insert: newVal }
-      });
+      isProgrammaticEditorUpdate = true;
+      try {
+        cmEditor.dispatch({
+          changes: { from: 0, to: cmEditor.state.doc.length, insert: newVal }
+        });
+      } finally {
+        isProgrammaticEditorUpdate = false;
+      }
     }
   };
   
@@ -201,6 +243,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const selectedIds = new Set<string>();
   let selectedEdge: { from: string; to: string } | null = null;
   let selectedRelationId: string | null = null;
+  let selectedNoteLinkId: string | null = null;
   let parsedAST: any = null;
 
   function syncDiagramModeUI() {
@@ -232,6 +275,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (prefRowLogicalNotation) {
       prefRowLogicalNotation.classList.toggle("hidden", !isLogical);
+    }
+    if (btnConvertLogical) {
+      btnConvertLogical.classList.toggle("hidden", isLogical);
+    }
+    if (btnExportSql) {
+      btnExportSql.classList.toggle("hidden", !isLogical);
+    }
+    if (btnMenuExportSql) {
+      btnMenuExportSql.classList.toggle("hidden", !isLogical);
     }
 
     // Reset active tool to select if current tool is hidden in this mode
@@ -490,6 +542,7 @@ document.addEventListener("DOMContentLoaded", () => {
         selectedType = null;
         selectedEdge = null;
         selectedRelationId = null;
+        selectedNoteLinkId = null;
         selectedIds.clear();
       }
       syncDiagramModeUI();
@@ -881,6 +934,14 @@ document.addEventListener("DOMContentLoaded", () => {
           closeConfirmReplaceModal();
           return;
         }
+        if (convertLogicalModal && !convertLogicalModal.classList.contains("hidden")) {
+          closeConvertModal();
+          return;
+        }
+        if (exportSqlModal && !exportSqlModal.classList.contains("hidden")) {
+          closeSqlModal();
+          return;
+        }
         if (helpDrawer && helpDrawer.classList.contains("open")) {
           toggleHelpDrawer(false);
         }
@@ -914,6 +975,12 @@ document.addEventListener("DOMContentLoaded", () => {
           selectedIds.forEach((id) => {
             logicalAst.tables = logicalAst.tables.filter((tb) => tb.id !== id);
             logicalAst.relations = logicalAst.relations.filter((r) => r.from !== id && r.to !== id);
+            if (logicalAst.notes) {
+              logicalAst.notes = logicalAst.notes.filter((n) => n.id !== id);
+            }
+            if (logicalAst.noteLinks) {
+              logicalAst.noteLinks = logicalAst.noteLinks.filter((l) => l.from !== id && l.to !== id);
+            }
           });
           clearSelection();
           serializeAndSync();
@@ -922,6 +989,13 @@ document.addEventListener("DOMContentLoaded", () => {
         } else if (selectedRelationId) {
           recordState();
           logicalAst.relations = logicalAst.relations.filter((r) => r.id !== selectedRelationId);
+          clearSelection();
+          serializeAndSync();
+          e.preventDefault();
+          return;
+        } else if (selectedNoteLinkId) {
+          recordState();
+          logicalAst.noteLinks = (logicalAst.noteLinks || []).filter((l) => l.id !== selectedNoteLinkId);
           clearSelection();
           serializeAndSync();
           e.preventDefault();
@@ -945,6 +1019,9 @@ document.addEventListener("DOMContentLoaded", () => {
             parsedAST.connections = parsedAST.connections.filter((c: any) => c.from !== id && c.to !== id);
           } else if (spec) {
             parsedAST.specializations = parsedAST.specializations.filter((s: any) => s.id !== id);
+            parsedAST.connections = parsedAST.connections.filter((c: any) => c.from !== id && c.to !== id);
+          } else if (parsedAST.notes && parsedAST.notes.some((n: DiagramNote) => n.id === id)) {
+            parsedAST.notes = parsedAST.notes.filter((n: DiagramNote) => n.id !== id);
             parsedAST.connections = parsedAST.connections.filter((c: any) => c.from !== id && c.to !== id);
           } else {
             const attrInfo = findAttributeByNodeId(id);
@@ -976,6 +1053,7 @@ document.addEventListener("DOMContentLoaded", () => {
     selectedType = null;
     selectedEdge = null;
     selectedRelationId = null;
+    selectedNoteLinkId = null;
     selectedIds.clear();
     updateVisualSelection();
     renderInspector();
@@ -996,8 +1074,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
     svgEl.querySelectorAll(".edge-group").forEach(g => {
       if (diagramKind === "logical") {
+        const edgeKind = g.getAttribute("data-edge-kind");
         const relId = g.getAttribute("data-id");
-        g.classList.toggle("selected", Boolean(selectedRelationId && relId === selectedRelationId));
+        if (edgeKind === "note-link") {
+          g.classList.toggle("selected", Boolean(selectedNoteLinkId && relId === selectedNoteLinkId));
+        } else {
+          g.classList.toggle("selected", Boolean(selectedRelationId && relId === selectedRelationId));
+        }
         return;
       }
 
@@ -1005,6 +1088,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const to = g.getAttribute("data-to");
       if (selectedEdge && selectedEdge.from === from && selectedEdge.to === to) {
         g.querySelectorAll("line").forEach(l => {
+          if (l.classList.contains("chen-note-link-hit")) return;
           l.style.stroke = "#FF5A43";
           l.style.strokeWidth = "3px";
         });
@@ -1031,6 +1115,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const edges = svgEl.querySelectorAll(`.edge-group[data-from="${nodeId}"], .edge-group[data-to="${nodeId}"]`);
       
       edges.forEach(edgeGroup => {
+        // Logical relational edges use <path> + Crow's Foot glyphs and are re-routed cleanly in updateLogicalEdgesDuringDrag
+        if (edgeGroup.classList.contains("logical-edge")) return;
         if (seenEdges.has(edgeGroup as SVGElement)) return;
         seenEdges.add(edgeGroup as SVGElement);
 
@@ -1072,8 +1158,80 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  let dragLogicalBaseGraph: ReturnType<typeof layoutLogicalDiagram> | null = null;
+
+  // Re-route Logical relation edges (paths + Crow's Foot + numeric labels) cleanly in real time while dragging tables
+  function updateLogicalEdgesDuringDrag(dx: number, dy: number) {
+    if (diagramKind !== "logical" || !parsedAST || !dragLogicalBaseGraph) return;
+    const svgEl = preview.querySelector("svg");
+    if (!svgEl) return;
+
+    const draggedMap = new Map<string, { x: number; y: number }>();
+    for (const dn of draggedNodes) {
+      draggedMap.set(dn.id, { x: dn.initialX + dx, y: dn.initialY + dy });
+    }
+
+    // Build a lightweight temporary LogicalAST with current dragged positions so layoutLogicalDiagram computes exact anchor sides & slots
+    const logicalAst = parsedAST as LogicalAST;
+    const tempAst: LogicalAST = {
+      ...logicalAst,
+      tables: logicalAst.tables.map((t) => {
+        const moved = draggedMap.get(t.id);
+        const basePos = dragLogicalBaseGraph!.tables.get(t.id);
+        return {
+          ...t,
+          pos: moved
+            ? { x: moved.x, y: moved.y }
+            : basePos
+              ? { x: basePos.x, y: basePos.y }
+              : t.pos
+        };
+      }),
+      notes: (logicalAst.notes || []).map((n) => {
+        const moved = draggedMap.get(n.id);
+        const basePos = dragLogicalBaseGraph!.notes?.get(n.id);
+        return {
+          ...n,
+          pos: moved
+            ? { x: moved.x, y: moved.y }
+            : basePos
+              ? { x: basePos.x, y: basePos.y }
+              : n.pos
+        };
+      })
+    };
+
+    const tempGraph = layoutLogicalDiagram(tempAst);
+
+    for (const rel of tempGraph.relations) {
+      if (!draggedMap.has(rel.from) && !draggedMap.has(rel.to)) continue;
+      const edgeGroup = svgEl.querySelector(`.edge-group.logical-edge[data-id="${rel.id}"]`);
+      if (edgeGroup) {
+        edgeGroup.innerHTML = renderLogicalRelationInner(rel, logicalNotation);
+      }
+    }
+
+    for (const link of tempGraph.noteLinks || []) {
+      if (!draggedMap.has(link.from) && !draggedMap.has(link.to)) continue;
+      const linkGroup = svgEl.querySelector(`.edge-group.logical-note-edge[data-id="${link.id}"]`);
+      if (linkGroup) {
+        linkGroup.querySelectorAll("line").forEach((l) => {
+          l.setAttribute("x1", link.startPoint.x.toString());
+          l.setAttribute("y1", link.startPoint.y.toString());
+          l.setAttribute("x2", link.endPoint.x.toString());
+          l.setAttribute("y2", link.endPoint.y.toString());
+        });
+      }
+    }
+  }
+
   // Update line and label positions during mousemove drag
   function updateConnectedLinesDuringDrag(dx: number, dy: number) {
+    if (diagramKind === "logical") {
+      updateLogicalEdgesDuringDrag(dx, dy);
+      return;
+    }
+
     for (const dl of multiDraggedLines) {
       if (dl.isInternal) {
         dl.element.setAttribute("x1", (dl.x1 + dx).toString());
@@ -1191,7 +1349,32 @@ document.addEventListener("DOMContentLoaded", () => {
         const finalX = snapVal(pt.x);
         const finalY = snapVal(pt.y);
         
-        if (activeTool === "table" && diagramKind === "logical") {
+        if (activeTool === "note") {
+          const isPt = getLanguage() === "pt-br";
+          const tInsp = getTranslation().inspector as any;
+          const newNoteId = `${isPt ? "Nota" : "Note"}_${uniqueNum}`;
+          if (!parsedAST.notes) parsedAST.notes = [];
+          parsedAST.notes.push({
+            id: newNoteId,
+            text: tInsp.noteDefaultText || (isPt ? "Nova anotação" : "New note"),
+            pos: { x: finalX, y: finalY },
+            style: { fill: DEFAULT_NOTE_FILL }
+          });
+          selectedIds.clear();
+          selectedIds.add(newNoteId);
+          selectedId = newNoteId;
+          selectedType = "note";
+          selectedEdge = null;
+          selectedRelationId = null;
+          selectedNoteLinkId = null;
+          setTimeout(() => {
+            const ta = document.getElementById("note-text-input") as HTMLTextAreaElement | null;
+            if (ta) {
+              ta.focus();
+              ta.select();
+            }
+          }, 0);
+        } else if (activeTool === "table" && diagramKind === "logical") {
           const isPt = getLanguage() === "pt-br";
           const newTableId = `${isPt ? "Tabela" : "Table"}_${uniqueNum}`;
           (parsedAST as LogicalAST).tables.push({
@@ -1337,14 +1520,17 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (selectedIds.size > 0) {
                   selectedId = Array.from(selectedIds)[selectedIds.size - 1];
                   if (diagramKind === "logical") {
-                    selectedType = "table";
+                    const isNote = (parsedAST.notes || []).some((n: DiagramNote) => n.id === selectedId);
+                    selectedType = isNote ? "note" : "table";
                   } else {
                     const ent = parsedAST.entities.find((x: any) => x.id === selectedId);
                     const rel = parsedAST.relationships.find((x: any) => x.id === selectedId);
                     const spec = parsedAST.specializations.find((x: any) => x.id === selectedId);
+                    const note = (parsedAST.notes || []).find((x: DiagramNote) => x.id === selectedId);
                     if (ent) selectedType = "entity";
                     else if (rel) selectedType = "relationship";
                     else if (spec) selectedType = "specialization";
+                    else if (note) selectedType = "note";
                     else selectedType = selectedId.includes("_attr_") ? "attribute" : null;
                   }
                 } else {
@@ -1369,6 +1555,7 @@ document.addEventListener("DOMContentLoaded", () => {
           }
           selectedEdge = null;
           selectedRelationId = null;
+          selectedNoteLinkId = null;
           updateVisualSelection();
           renderInspector();
 
@@ -1386,16 +1573,19 @@ document.addEventListener("DOMContentLoaded", () => {
             draggedNodes = [];
             if (diagramKind === "logical") {
               const lGraph = layoutLogicalDiagram(parsedAST as LogicalAST);
+              dragLogicalBaseGraph = lGraph;
               selectedIds.forEach((sId) => {
                 const nodeEl = svgEl.querySelector(`.node-group[data-id="${sId}"]`) as SVGGElement;
                 const tablePos = lGraph.tables.get(sId);
-                if (nodeEl && tablePos) {
+                const notePos = lGraph.notes?.get(sId);
+                const pos = tablePos || notePos;
+                if (nodeEl && pos) {
                   draggedNodes.push({
                     id: sId,
                     group: nodeEl,
-                    initialX: tablePos.x,
-                    initialY: tablePos.y,
-                    type: "table",
+                    initialX: pos.x,
+                    initialY: pos.y,
+                    type: tablePos ? "table" : "note",
                     initialOffset: null,
                     isSatellite: false
                   });
@@ -1469,6 +1659,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const from = edgeGroup.getAttribute("data-from") || "";
       const to = edgeGroup.getAttribute("data-to") || "";
       const relId = edgeGroup.getAttribute("data-id") || "";
+      const edgeKind = edgeGroup.getAttribute("data-edge-kind") || "";
 
       edgeGroup.addEventListener("mousedown", (e: MouseEvent) => {
         e.stopPropagation();
@@ -1476,11 +1667,18 @@ document.addEventListener("DOMContentLoaded", () => {
         selectedId = null;
         selectedType = null;
         if (diagramKind === "logical") {
-          selectedRelationId = relId;
+          if (edgeKind === "note-link") {
+            selectedNoteLinkId = relId;
+            selectedRelationId = null;
+          } else {
+            selectedRelationId = relId;
+            selectedNoteLinkId = null;
+          }
           selectedEdge = null;
         } else {
           selectedEdge = { from, to };
           selectedRelationId = null;
+          selectedNoteLinkId = null;
         }
         updateVisualSelection();
         renderInspector();
@@ -1540,11 +1738,19 @@ document.addEventListener("DOMContentLoaded", () => {
           const intersects = !(nodeMaxX < minX || nodeMinX > minX + width || nodeMaxY < minY || nodeMinY > minY + height);
           if (intersects) newSelected.add(id);
         });
+        lGraph.notes?.forEach((node, id) => {
+          const nodeMinX = node.x - node.width / 2;
+          const nodeMaxX = node.x + node.width / 2;
+          const nodeMinY = node.y - node.height / 2;
+          const nodeMaxY = node.y + node.height / 2;
+          const intersects = !(nodeMaxX < minX || nodeMinX > minX + width || nodeMaxY < minY || nodeMinY > minY + height);
+          if (intersects) newSelected.add(id);
+        });
         selectedIds.clear();
         newSelected.forEach(id => selectedIds.add(id));
         if (selectedIds.size > 0 && (!selectedId || !selectedIds.has(selectedId))) {
           selectedId = Array.from(selectedIds)[0];
-          selectedType = "table";
+          selectedType = lGraph.notes?.has(selectedId) ? "note" : "table";
         }
       } else {
         const graph = layoutDiagram(parsedAST);
@@ -1602,9 +1808,12 @@ document.addEventListener("DOMContentLoaded", () => {
             const finalY = snapVal(dn.initialY + currentDy);
             const tbl = logicalAst.tables.find((tb) => tb.id === dn.id);
             if (tbl) tbl.pos = { x: finalX, y: finalY };
+            const nt = (logicalAst.notes || []).find((n) => n.id === dn.id);
+            if (nt) nt.pos = { x: finalX, y: finalY };
           }
           serializeAndSync();
           draggedNodes = [];
+          dragLogicalBaseGraph = null;
           return;
         }
         
@@ -1625,6 +1834,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
           const spec = parsedAST.specializations.find((n: any) => n.id === dn.id);
           if (spec) spec.pos = { x: finalX, y: finalY };
+
+          const nt = (parsedAST.notes || []).find((n: DiagramNote) => n.id === dn.id);
+          if (nt) nt.pos = { x: finalX, y: finalY };
 
           // Handle attribute dragging
           if (dn.type === "attribute") {
@@ -1685,55 +1897,83 @@ document.addEventListener("DOMContentLoaded", () => {
           recordState();
           if (diagramKind === "logical") {
             const logicalAst = parsedAST as LogicalAST;
-            const sourceTable = logicalAst.tables.find((tb) => tb.id === linkSourceId);
-            const targetTable = logicalAst.tables.find((tb) => tb.id === targetId);
+            const sourceIsNote = (logicalAst.notes || []).some((n) => n.id === linkSourceId);
+            const targetIsNote = (logicalAst.notes || []).some((n) => n.id === targetId);
 
-            if (sourceTable && targetTable) {
-              // Automatically create FK column on target table based on source table's PK
-              const sourcePk = sourceTable.columns.find((c) => c.isPk);
-              const isPt = getLanguage() === "pt-br";
-              const sourceSlug = sourceTable.id.toLowerCase().replace(/\s+/g, "_");
-              const fkColName =
-                sourcePk && sourcePk.name.toLowerCase() !== "id"
-                  ? sourcePk.name
-                  : isPt
-                    ? `id_${sourceSlug}`
-                    : `${sourceSlug}_id`;
-              const fkColType = sourcePk?.dataType || "int";
-
-              const alreadyHasFk = targetTable.columns.some(
-                (c) => c.name.toLowerCase() === fkColName.toLowerCase()
+            if (sourceIsNote || targetIsNote) {
+              // Dotted annotation link (no FK column created)
+              if (!logicalAst.noteLinks) logicalAst.noteLinks = [];
+              const alreadyLinked = logicalAst.noteLinks.some(
+                (l) =>
+                  (l.from === linkSourceId && l.to === targetId) ||
+                  (l.from === targetId && l.to === linkSourceId)
               );
-              if (!alreadyHasFk) {
-                targetTable.columns.push({
-                  name: fkColName,
-                  dataType: fkColType,
-                  isPk: false,
-                  isFk: true,
-                  isNotNull: false,
-                  isUnique: false,
-                  references: { table: sourceTable.id, column: sourcePk?.name }
+              if (!alreadyLinked) {
+                const newLinkId = `nlink_${logicalAst.noteLinks.length + 1}`;
+                logicalAst.noteLinks.push({
+                  id: newLinkId,
+                  from: linkSourceId,
+                  to: targetId
                 });
+                selectedIds.clear();
+                selectedId = null;
+                selectedType = null;
+                selectedRelationId = null;
+                selectedNoteLinkId = newLinkId;
               }
+              serializeAndSync();
+            } else {
+              const sourceTable = logicalAst.tables.find((tb) => tb.id === linkSourceId);
+              const targetTable = logicalAst.tables.find((tb) => tb.id === targetId);
 
-              const newRelId = `rel_${logicalAst.relations.length + 1}`;
-              logicalAst.relations.push({
-                id: newRelId,
-                from: linkSourceId,
-                to: targetId,
-                fromCard: "1",
-                toCard: "0..N",
-                identifying: false,
-                label: null,
-                style: null
-              });
+              if (sourceTable && targetTable) {
+                // Automatically create FK column on target table based on source table's PK
+                const sourcePk = sourceTable.columns.find((c) => c.isPk);
+                const isPt = getLanguage() === "pt-br";
+                const sourceSlug = sourceTable.id.toLowerCase().replace(/\s+/g, "_");
+                const fkColName =
+                  sourcePk && sourcePk.name.toLowerCase() !== "id"
+                    ? sourcePk.name
+                    : isPt
+                      ? `id_${sourceSlug}`
+                      : `${sourceSlug}_id`;
+                const fkColType = sourcePk?.dataType || "int";
 
-              selectedIds.clear();
-              selectedId = null;
-              selectedType = null;
-              selectedRelationId = newRelId;
+                const alreadyHasFk = targetTable.columns.some(
+                  (c) => c.name.toLowerCase() === fkColName.toLowerCase()
+                );
+                if (!alreadyHasFk) {
+                  targetTable.columns.push({
+                    name: fkColName,
+                    dataType: fkColType,
+                    isPk: false,
+                    isFk: true,
+                    isNotNull: false,
+                    isUnique: false,
+                    references: { table: sourceTable.id, column: sourcePk?.name }
+                  });
+                }
+
+                const newRelId = `rel_${logicalAst.relations.length + 1}`;
+                logicalAst.relations.push({
+                  id: newRelId,
+                  from: linkSourceId,
+                  to: targetId,
+                  fromCard: "1",
+                  toCard: "0..N",
+                  identifying: false,
+                  label: null,
+                  style: null
+                });
+
+                selectedIds.clear();
+                selectedId = null;
+                selectedType = null;
+                selectedNoteLinkId = null;
+                selectedRelationId = newRelId;
+              }
+              serializeAndSync();
             }
-            serializeAndSync();
           } else {
             // Append connection link
             parsedAST.connections.push({
@@ -1812,6 +2052,74 @@ document.addEventListener("DOMContentLoaded", () => {
     if (optNotCrows) optNotCrows.textContent = (t.header as any).notationCrowsfoot || "Pé-de-Galinha (Crow's Foot)";
     const optNotNum = document.getElementById("opt-notation-numeric");
     if (optNotNum) optNotNum.textContent = (t.header as any).notationNumeric || "Numérica (1,1) / (0,n)";
+
+    const lblBtnConvertLogical = document.getElementById("lbl-btn-convert-logical");
+    if (lblBtnConvertLogical) lblBtnConvertLogical.textContent = (t.header as any).generateLogical || "Gerar Lógico";
+    if (btnConvertLogical) btnConvertLogical.title = (t.header as any).generateLogicalTitle || "Converter para Modelo Lógico";
+
+    const cT = (t as any).convertModal;
+    if (cT) {
+      const cTitle = document.getElementById("convert-modal-title");
+      if (cTitle) cTitle.textContent = cT.title;
+      const cSub = document.getElementById("convert-modal-subtitle");
+      if (cSub) cSub.textContent = cT.subtitle;
+      const cSpecLbl = document.getElementById("lbl-convert-spec-strategy");
+      if (cSpecLbl) cSpecLbl.textContent = cT.specStrategyLabel;
+      const cOptSuper = document.getElementById("opt-spec-super-sub");
+      if (cOptSuper) cOptSuper.textContent = cT.specSuperAndSub;
+      const cOptSingle = document.getElementById("opt-spec-single");
+      if (cOptSingle) cOptSingle.textContent = cT.specSingleTable;
+      const cOptPerSub = document.getElementById("opt-spec-per-sub");
+      if (cOptPerSub) cOptPerSub.textContent = cT.specTablePerSub;
+      const cDerLbl = document.getElementById("lbl-convert-derived");
+      if (cDerLbl) cDerLbl.textContent = cT.includeDerivedLabel;
+      const cDerHint = document.getElementById("lbl-convert-derived-hint");
+      if (cDerHint) cDerHint.textContent = cT.includeDerivedHint;
+      const cPrevTitle = document.getElementById("lbl-convert-preview-title");
+      if (cPrevTitle) cPrevTitle.textContent = cT.previewTitle;
+      const cStatT = document.getElementById("lbl-stat-tables");
+      if (cStatT) cStatT.textContent = cT.statTables;
+      const cStatA = document.getElementById("lbl-stat-assoc");
+      if (cStatA) cStatA.textContent = cT.statAssoc;
+      const cStatM = document.getElementById("lbl-stat-multi");
+      if (cStatM) cStatM.textContent = cT.statMulti;
+      const cStatR = document.getElementById("lbl-stat-rels");
+      if (cStatR) cStatR.textContent = cT.statRelations;
+      const cUndoHint = document.getElementById("lbl-convert-undo-hint");
+      if (cUndoHint) cUndoHint.textContent = cT.undoHint;
+      if (convertBtnCancel) convertBtnCancel.textContent = cT.btnCancel;
+      if (convertBtnConfirm) convertBtnConfirm.textContent = cT.btnConfirm;
+    }
+
+    const lblBtnExportSql = document.getElementById("lbl-btn-export-sql");
+    if (lblBtnExportSql) lblBtnExportSql.textContent = (t.header as any).exportSql || "Exportar SQL";
+    if (btnExportSql) btnExportSql.title = (t.header as any).exportSqlTitle || "Exportar SQL DDL";
+    const lblMenuExportSql = document.getElementById("lbl-menu-export-sql");
+    if (lblMenuExportSql) lblMenuExportSql.textContent = (t.header as any).exportSql || "Exportar SQL";
+    if (btnMenuExportSql) btnMenuExportSql.title = (t.header as any).exportSqlTitle || "Exportar SQL DDL";
+
+    const sT = (t as any).sqlModal;
+    if (sT) {
+      const sTitle = document.getElementById("sql-modal-title");
+      if (sTitle) sTitle.textContent = sT.title;
+      const sSub = document.getElementById("sql-modal-subtitle");
+      if (sSub) sSub.textContent = sT.subtitle;
+      const sDialLbl = document.getElementById("lbl-sql-dialect");
+      if (sDialLbl) sDialLbl.textContent = sT.dialectLabel;
+      const sOdLbl = document.getElementById("lbl-sql-ondelete");
+      if (sOdLbl) sOdLbl.textContent = sT.onDeleteLabel;
+      const sOdNone = document.getElementById("opt-ondelete-none");
+      if (sOdNone) sOdNone.textContent = sT.onDeleteNone;
+      const sIneLbl = document.getElementById("lbl-sql-ifnotexists");
+      if (sIneLbl) sIneLbl.textContent = sT.ifNotExistsLabel;
+      const sDropLbl = document.getElementById("lbl-sql-drop");
+      if (sDropLbl) sDropLbl.textContent = sT.dropTablesLabel;
+      const sCopyLbl = document.getElementById("lbl-sql-btn-copy");
+      if (sCopyLbl) sCopyLbl.textContent = sT.btnCopy;
+      const sDownLbl = document.getElementById("lbl-sql-btn-download");
+      if (sDownLbl) sDownLbl.textContent = sT.btnDownload;
+      if (sqlBtnDone) sqlBtnDone.textContent = sT.btnClose;
+    }
 
     const lblBtnCopy = document.getElementById("lbl-btn-copy");
     if (lblBtnCopy) lblBtnCopy.textContent = t.header.copyCode;
@@ -2002,6 +2310,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const toolLblTable = document.getElementById("tool-lbl-table");
     if (toolLblTable) toolLblTable.textContent = (t.toolbox as any).table || "Tabela";
 
+    const toolBtnNote = document.getElementById("tool-btn-note");
+    if (toolBtnNote) toolBtnNote.title = (t.toolbox as any).noteTitle || "Adicionar Nota / Anotação";
+    const toolLblNote = document.getElementById("tool-lbl-note");
+    if (toolLblNote) toolLblNote.textContent = (t.toolbox as any).note || "Nota";
+
     syncDiagramModeUI();
 
     // Editor
@@ -2042,7 +2355,159 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function renderInspector() {
     inspectorContent.innerHTML = "";
-    const t = getTranslation().inspector;
+    const t = getTranslation().inspector as any;
+
+    // Shared Inspector for Sticky Notes (works identically in Conceptual & Logical modes)
+    if (selectedId && selectedType === "note" && parsedAST) {
+      const currentNoteId = selectedId;
+      const getLiveNote = (): DiagramNote | undefined =>
+        ((parsedAST?.notes || []) as DiagramNote[]).find((n) => n.id === currentNoteId);
+      const note = getLiveNote();
+      if (!note) {
+        inspectorContent.innerHTML = `<p class="empty-state">${t.emptyState}</p>`;
+        return;
+      }
+
+      const currentFill = note.style?.fill || DEFAULT_NOTE_FILL;
+      const noteSwatches = [
+        { hex: "#fef9c3", label: "Amarelo Claro" },
+        { hex: "#dbeafe", label: "Azul Claro" },
+        { hex: "#dcfce7", label: "Verde Menta" },
+        { hex: "#fce7f3", label: "Rosa Claro" },
+        { hex: "#ede9fe", label: "Lavanda" }
+      ];
+
+      const swatchesHtml = noteSwatches
+        .map(
+          (sw) =>
+            `<button type="button" class="note-swatch-btn ${currentFill.toLowerCase() === sw.hex ? "active" : ""}" data-color="${sw.hex}" style="background-color: ${sw.hex};" title="${sw.label}"></button>`
+        )
+        .join("");
+
+      inspectorContent.innerHTML = `
+        <div class="inspector-group">
+          <label for="note-text-input">${t.noteText || "Texto da Anotação"}</label>
+          <textarea id="note-text-input" rows="5" placeholder="${escapeHtml(t.noteTextPlaceholder || "Escreva sua anotação aqui...")}">${escapeHtml(note.text)}</textarea>
+        </div>
+
+        <div class="inspector-group">
+          <label for="note-fill-input">${t.noteBgColor || "Cor de Fundo"}</label>
+          <div class="note-color-row">
+            <input type="color" id="note-fill-input" value="${escapeHtml(currentFill)}" />
+            <div class="note-swatches">${swatchesHtml}</div>
+          </div>
+        </div>
+
+        <div class="tool-divider" style="margin: 2px 0;"></div>
+
+        <button type="button" class="btn btn-sm btn-danger-outline" id="btn-delete-note" style="width: 100%;">${t.deleteNote || "Excluir Nota"}</button>
+      `;
+
+      const txtInput = document.getElementById("note-text-input") as HTMLTextAreaElement;
+      let noteTextRecorded = false;
+      txtInput?.addEventListener("input", () => {
+        const liveNote = getLiveNote();
+        if (!liveNote) return;
+        if (!noteTextRecorded) {
+          recordState();
+          noteTextRecorded = true;
+        }
+        liveNote.text = txtInput.value;
+        serializeAndSync(true);
+      });
+      txtInput?.addEventListener("blur", () => {
+        noteTextRecorded = false;
+      });
+
+      const fillInput = document.getElementById("note-fill-input") as HTMLInputElement;
+      const applyNoteFill = (hex: string, refreshInspector: boolean) => {
+        const liveNote = getLiveNote();
+        if (!liveNote) return;
+        recordState();
+        liveNote.style = { ...(liveNote.style || {}), fill: hex };
+        if (fillInput) fillInput.value = hex;
+        serializeAndSync(!refreshInspector);
+      };
+
+      fillInput?.addEventListener("input", () => {
+        applyNoteFill(fillInput.value, false);
+      });
+
+      inspectorContent.querySelectorAll(".note-swatch-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const hex = (btn as HTMLElement).dataset.color;
+          if (hex) applyNoteFill(hex, true);
+        });
+      });
+
+      document.getElementById("btn-delete-note")?.addEventListener("click", () => {
+        if (!parsedAST?.notes) return;
+        recordState();
+        parsedAST.notes = (parsedAST.notes as DiagramNote[]).filter((n) => n.id !== currentNoteId);
+        if (diagramKind === "logical") {
+          const lAst = parsedAST as LogicalAST;
+          if (lAst.noteLinks) {
+            lAst.noteLinks = lAst.noteLinks.filter((l) => l.from !== currentNoteId && l.to !== currentNoteId);
+          }
+        } else if (parsedAST.connections) {
+          parsedAST.connections = parsedAST.connections.filter((c: any) => c.from !== currentNoteId && c.to !== currentNoteId);
+        }
+        clearSelection();
+        serializeAndSync(false);
+      });
+
+      return;
+    }
+
+    // Shared Inspector for Dotted Note Links (both Logical & Conceptual)
+    if (diagramKind === "logical" && selectedNoteLinkId && parsedAST) {
+      const lAst = parsedAST as LogicalAST;
+      const link = (lAst.noteLinks || []).find((l) => l.id === selectedNoteLinkId);
+      if (link) {
+        const currentLinkId = link.id;
+        inspectorContent.innerHTML = `
+          <div class="logical-rel-header">
+            <span class="logical-rel-pill">${escapeHtml(link.from)}</span>
+            <span class="logical-rel-arrow">⋯</span>
+            <span class="logical-rel-pill">${escapeHtml(link.to)}</span>
+          </div>
+          <button type="button" class="btn btn-sm btn-danger-outline" id="btn-delete-note-link" style="width: 100%;">${t.deleteLink || "Excluir Conexão"}</button>
+        `;
+        document.getElementById("btn-delete-note-link")?.addEventListener("click", () => {
+          recordState();
+          const liveAst = parsedAST as LogicalAST;
+          liveAst.noteLinks = (liveAst.noteLinks || []).filter((l) => l.id !== currentLinkId);
+          clearSelection();
+          serializeAndSync(false);
+        });
+        return;
+      }
+    }
+
+    if (diagramKind === "conceptual" && selectedEdge && parsedAST) {
+      const noteIds = new Set(((parsedAST.notes || []) as DiagramNote[]).map((n) => n.id));
+      if (noteIds.has(selectedEdge.from) || noteIds.has(selectedEdge.to)) {
+        const fromId = selectedEdge.from;
+        const toId = selectedEdge.to;
+        inspectorContent.innerHTML = `
+          <div class="logical-rel-header">
+            <span class="logical-rel-pill">${escapeHtml(fromId)}</span>
+            <span class="logical-rel-arrow">⋯</span>
+            <span class="logical-rel-pill">${escapeHtml(toId)}</span>
+          </div>
+          <button type="button" class="btn btn-sm btn-danger-outline" id="btn-delete-note-link" style="width: 100%;">${t.deleteLink || "Excluir Conexão"}</button>
+        `;
+        document.getElementById("btn-delete-note-link")?.addEventListener("click", () => {
+          recordState();
+          parsedAST.connections = parsedAST.connections.filter(
+            (c: any) => !(c.from === fromId && c.to === toId)
+          );
+          clearSelection();
+          serializeAndSync(false);
+        });
+        return;
+      }
+    }
 
     if (diagramKind === "logical" && parsedAST) {
       renderLogicalInspector(
@@ -2901,7 +3366,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Close hamburger menu on action item clicks
   const menuActionButtons = [
-    btnNew, btnNewLogical, btnOpenNkm, btnExportNkm, btnCopy, btnMenuExportSvg, btnMenuExportPng
+    btnNew, btnNewLogical, btnOpenNkm, btnExportNkm, btnMenuExportSql, btnCopy, btnMenuExportSvg, btnMenuExportPng
   ];
   menuActionButtons.forEach((btn) => {
     btn?.addEventListener("click", () => {
@@ -2950,6 +3415,198 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  // Convert Conceptual -> Logical Modal logic
+  function closeConvertModal() {
+    convertLogicalModal?.classList.add("hidden");
+  }
+
+  function updateConvertPreview() {
+    if (diagramKind !== "conceptual" || !parsedAST) return;
+    const cT = (getTranslation() as any).convertModal;
+    const strategy = (convertSpecStrategy?.value as SpecializationStrategy) || "super-and-sub";
+    const includeDerived = Boolean(convertChkDerived?.checked);
+
+    const hasSpecs = Array.isArray(parsedAST.specializations) && parsedAST.specializations.length > 0;
+    if (convertSpecGroup) {
+      convertSpecGroup.style.opacity = hasSpecs ? "1" : "0.6";
+    }
+
+    const result = convertConceptualToLogical(parsedAST, {
+      specializationStrategy: strategy,
+      includeDerived,
+      notation: logicalNotation,
+      lang: getLanguage()
+    });
+
+    if (convertStatTables) convertStatTables.textContent = String(result.summary.totalTables);
+    if (convertStatAssoc) convertStatAssoc.textContent = String(result.summary.associativeTablesCount);
+    if (convertStatMulti) convertStatMulti.textContent = String(result.summary.multivaluedTablesCount);
+    if (convertStatRels) convertStatRels.textContent = String(result.summary.relationsCount);
+
+    if (convertTablesPreview) {
+      if (result.ast.tables.length === 0) {
+        convertTablesPreview.innerHTML = `<span style="color: var(--error);">${cT?.emptyConceptualWarning || "Adicione ao menos uma entidade antes de converter."}</span>`;
+      } else {
+        const chips = result.ast.tables
+          .map((tb) => `<span class="convert-table-chip">${escapeHtml(tb.id)} (${tb.columns.length})</span>`)
+          .join("");
+        convertTablesPreview.innerHTML = `<span style="width: 100%; font-size: 11px;">${cT?.tablesGeneratedLabel || "Tabelas que serão geradas:"}</span>${chips}`;
+      }
+    }
+
+    if (convertNotesList) {
+      if (result.summary.notes.length > 0) {
+        convertNotesList.innerHTML = result.summary.notes.map((n) => `<li>${escapeHtml(n)}</li>`).join("");
+        convertNotesList.classList.remove("hidden");
+      } else {
+        convertNotesList.innerHTML = "";
+        convertNotesList.classList.add("hidden");
+      }
+    }
+
+    if (convertBtnConfirm) {
+      convertBtnConfirm.disabled = result.ast.tables.length === 0;
+    }
+  }
+
+  function openConvertModal() {
+    if (diagramKind !== "conceptual" || !parsedAST) return;
+    updateConvertPreview();
+    convertLogicalModal?.classList.remove("hidden");
+  }
+
+  btnConvertLogical?.addEventListener("click", () => {
+    openConvertModal();
+  });
+
+  convertSpecStrategy?.addEventListener("change", () => {
+    updateConvertPreview();
+  });
+
+  convertChkDerived?.addEventListener("change", () => {
+    updateConvertPreview();
+  });
+
+  convertBtnClose?.addEventListener("click", () => closeConvertModal());
+  convertBtnCancel?.addEventListener("click", () => closeConvertModal());
+  convertLogicalModal?.addEventListener("click", (e) => {
+    if (e.target === convertLogicalModal) closeConvertModal();
+  });
+
+  convertBtnConfirm?.addEventListener("click", () => {
+    if (diagramKind !== "conceptual" || !parsedAST) return;
+    const strategy = (convertSpecStrategy?.value as SpecializationStrategy) || "super-and-sub";
+    const includeDerived = Boolean(convertChkDerived?.checked);
+
+    const result = convertConceptualToLogical(parsedAST, {
+      specializationStrategy: strategy,
+      includeDerived,
+      notation: logicalNotation,
+      lang: getLanguage()
+    });
+
+    if (result.ast.tables.length === 0) return;
+
+    recordState();
+    currentZoom = 1.0;
+    panX = 0;
+    panY = 0;
+    editor.value = stringifyLogicalAST(result.ast);
+    compileDiagram();
+
+    const fileName = getLanguage() === "pt-br" ? "modelo-logico.nkm" : "logical-model.nkm";
+    const editorFileName = document.getElementById("editor-file-name");
+    if (editorFileName) editorFileName.textContent = fileName;
+    const headerFileName = document.getElementById("header-file-name");
+    if (headerFileName) headerFileName.textContent = fileName;
+
+    closeConvertModal();
+  });
+
+  // Export SQL DDL Modal logic
+  const savedSqlDialect = localStorage.getItem(STORAGE_KEY_SQL_DIALECT) as SqlDialect | null;
+  if (sqlDialectSelect && savedSqlDialect && ["postgresql", "mysql", "sqlite"].includes(savedSqlDialect)) {
+    sqlDialectSelect.value = savedSqlDialect;
+  }
+
+  let latestGeneratedSql = "";
+
+  function closeSqlModal() {
+    exportSqlModal?.classList.add("hidden");
+  }
+
+  function updateSqlPreview() {
+    if (diagramKind !== "logical" || !parsedAST) return;
+    const dialect = (sqlDialectSelect?.value as SqlDialect) || "postgresql";
+    const onDelete = (sqlOnDeleteSelect?.value as SqlOnDeleteAction) || "NO ACTION";
+    const includeIfNotExists = Boolean(sqlChkIfNotExists?.checked);
+    const includeDropTables = Boolean(sqlChkDrop?.checked);
+
+    latestGeneratedSql = generateSQL(parsedAST as LogicalAST, {
+      dialect,
+      onDelete,
+      includeIfNotExists,
+      includeDropTables
+    });
+
+    if (sqlCodeOutput) {
+      sqlCodeOutput.textContent = latestGeneratedSql;
+    }
+  }
+
+  function openSqlModal() {
+    if (diagramKind !== "logical" || !parsedAST) return;
+    toggleHamburgerMenu(false);
+    updateSqlPreview();
+    exportSqlModal?.classList.remove("hidden");
+  }
+
+  btnExportSql?.addEventListener("click", () => openSqlModal());
+  btnMenuExportSql?.addEventListener("click", () => openSqlModal());
+
+  sqlDialectSelect?.addEventListener("change", () => {
+    localStorage.setItem(STORAGE_KEY_SQL_DIALECT, sqlDialectSelect.value);
+    updateSqlPreview();
+  });
+  sqlOnDeleteSelect?.addEventListener("change", () => updateSqlPreview());
+  sqlChkIfNotExists?.addEventListener("change", () => updateSqlPreview());
+  sqlChkDrop?.addEventListener("change", () => updateSqlPreview());
+
+  sqlBtnClose?.addEventListener("click", () => closeSqlModal());
+  sqlBtnDone?.addEventListener("click", () => closeSqlModal());
+  exportSqlModal?.addEventListener("click", (e) => {
+    if (e.target === exportSqlModal) closeSqlModal();
+  });
+
+  sqlBtnCopy?.addEventListener("click", () => {
+    if (!latestGeneratedSql) return;
+    navigator.clipboard.writeText(latestGeneratedSql).then(() => {
+      const sT = (getTranslation() as any).sqlModal;
+      const lbl = document.getElementById("lbl-sql-btn-copy");
+      const orig = lbl?.textContent || sT?.btnCopy || "Copiar SQL";
+      if (lbl) lbl.textContent = sT?.copied || "SQL Copiado!";
+      sqlBtnCopy.classList.add("btn-primary");
+      setTimeout(() => {
+        if (lbl) lbl.textContent = orig;
+        sqlBtnCopy.classList.remove("btn-primary");
+      }, 1500);
+    });
+  });
+
+  sqlBtnDownload?.addEventListener("click", () => {
+    if (!latestGeneratedSql) return;
+    const dialect = sqlDialectSelect?.value || "postgresql";
+    const blob = new Blob([latestGeneratedSql], { type: "text/sql;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `schema-${dialect}.sql`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  });
+
   // Draggable Splitter Handle logic
   // Alignment logic for selected nodes
   function alignSelectedNodes(direction: "horizontal" | "vertical") {
@@ -2961,17 +3618,25 @@ document.addEventListener("DOMContentLoaded", () => {
       const logicalAst = parsedAST as LogicalAST;
       const lGraph = layoutLogicalDiagram(logicalAst);
       const selectedList = Array.from(selectedIds);
-      const refPos = lGraph.tables.get(selectedList[0]);
+      const refPos = lGraph.tables.get(selectedList[0]) || lGraph.notes?.get(selectedList[0]);
       if (!refPos) return;
       const alignValue = direction === "horizontal" ? refPos.y : refPos.x;
 
       selectedList.forEach((id) => {
-        const curPos = lGraph.tables.get(id);
+        const curPos = lGraph.tables.get(id) || lGraph.notes?.get(id);
         const tbl = logicalAst.tables.find((tb) => tb.id === id);
-        if (!curPos || !tbl) return;
-        if (!tbl.pos) tbl.pos = { x: curPos.x, y: curPos.y };
-        if (direction === "horizontal") tbl.pos.y = snapVal(alignValue);
-        else tbl.pos.x = snapVal(alignValue);
+        const nt = (logicalAst.notes || []).find((n) => n.id === id);
+        if (!curPos) return;
+        if (tbl) {
+          if (!tbl.pos) tbl.pos = { x: curPos.x, y: curPos.y };
+          if (direction === "horizontal") tbl.pos.y = snapVal(alignValue);
+          else tbl.pos.x = snapVal(alignValue);
+        }
+        if (nt) {
+          if (!nt.pos) nt.pos = { x: curPos.x, y: curPos.y };
+          if (direction === "horizontal") nt.pos.y = snapVal(alignValue);
+          else nt.pos.x = snapVal(alignValue);
+        }
       });
 
       serializeAndSync();
@@ -3009,6 +3674,13 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!spec.pos) spec.pos = { x: currentPos.x, y: currentPos.y };
         if (direction === "horizontal") spec.pos.y = snapVal(alignValue);
         else spec.pos.x = snapVal(alignValue);
+      }
+
+      const nt = (parsedAST.notes || []).find((n: DiagramNote) => n.id === id);
+      if (nt) {
+        if (!nt.pos) nt.pos = { x: currentPos.x, y: currentPos.y };
+        if (direction === "horizontal") nt.pos.y = snapVal(alignValue);
+        else nt.pos.x = snapVal(alignValue);
       }
     });
 
