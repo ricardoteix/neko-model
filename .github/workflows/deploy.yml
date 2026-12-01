@@ -1,4 +1,4 @@
-name: Deploy Playground to GitHub Pages
+name: Release & Deploy Playground to GitHub Pages
 
 on:
   push:
@@ -10,18 +10,52 @@ permissions:
 
 jobs:
   build-and-deploy:
-    concurrency: ci-${{ github.ref }}
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    concurrency:
+      group: ci-${{ github.ref }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - name: Checkout 🛎️
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Install and Build 🔧
+      - name: Setup Node.js 🟢
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install Dependencies 📦
+        run: npm ci
+
+      - name: Run Unit Tests 🧪
+        run: npm test
+
+      - name: Calculate & Apply SemVer Bump 🏷️
+        id: version
+        run: node scripts/bump-version.mjs --apply --github-output "$GITHUB_OUTPUT" --notes-file release-notes.md
+
+      - name: Build Library & Playground 🔧
+        run: npm run build
+
+      - name: Commit Release, Tag & GitHub Release 🚀
+        if: steps.version.outputs.bumped == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          npm ci
-          npm run build
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json CHANGELOG.md
+          git commit -m "chore(release): ${{ steps.version.outputs.tag }} [skip ci]"
+          git tag -a "${{ steps.version.outputs.tag }}" -m "Release ${{ steps.version.outputs.tag }}"
+          git push origin main --follow-tags
+          gh release create "${{ steps.version.outputs.tag }}" \
+            --title "${{ steps.version.outputs.tag }}" \
+            --notes-file release-notes.md
 
-      - name: Deploy 🚀
+      - name: Deploy Playground to GitHub Pages 🌐
         uses: JamesIves/github-pages-deploy-action@v4
         with:
           folder: dist-playground
