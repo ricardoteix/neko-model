@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <script type="module" crossorigin src="./assets/index-CoNYAJg3.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DjDinASO.css">
+  <script type="module" crossorigin src="./assets/index-VrCYqzPd.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DP51hX1S.css">
 </head>
 <body>
   <div class="app-container">
@@ -62,6 +62,14 @@
             <button id="btn-menu-export-png" class="dropdown-item menu-action-btn">
               <span class="menu-item-icon">🎨</span>
               <span id="lbl-menu-export-png">Exportar PNG</span>
+            </button>
+            <button id="btn-menu-copy-link-png" class="dropdown-item menu-action-btn" title="Copiar link de conversão direta para PNG">
+              <span class="menu-item-icon">🔗</span>
+              <span id="lbl-menu-copy-link-png">Copiar link PNG</span>
+            </button>
+            <button id="btn-menu-copy-link-svg" class="dropdown-item menu-action-btn" title="Copiar link de conversão direta para SVG">
+              <span class="menu-item-icon">🔗</span>
+              <span id="lbl-menu-copy-link-svg">Copiar link SVG</span>
             </button>
 
             <div class="menu-divider"></div>
@@ -188,6 +196,13 @@
             </button>
             <button id="btn-export-png" class="dropdown-item">
               <span id="lbl-export-png">Exportar PNG</span>
+            </button>
+            <div class="menu-divider"></div>
+            <button id="btn-copy-link-png" class="dropdown-item">
+              <span id="lbl-copy-link-png">Copiar link PNG</span>
+            </button>
+            <button id="btn-copy-link-svg" class="dropdown-item">
+              <span id="lbl-copy-link-svg">Copiar link SVG</span>
             </button>
           </div>
         </div>
@@ -589,6 +604,49 @@
             <button id="sql-btn-download" class="btn btn-primary">💾 <span id="lbl-sql-btn-download">Baixar .sql</span></button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- URL Base64 Conversion Overlay (#/convert) -->
+    <div id="convert-view-overlay" class="convert-view-overlay hidden" data-status="idle" role="region" aria-label="Diagram Converter">
+      <div class="convert-view-card">
+        <header class="convert-view-header">
+          <div class="convert-view-brand">
+            <img src="./assets/neko-model-icon-BBcLl3tI.png" alt="Neko Model Logo" class="brand-icon" />
+            <div>
+              <h2 id="convert-view-title">Conversor via URL</h2>
+              <p id="convert-view-status" class="convert-view-status">Convertendo diagrama...</p>
+            </div>
+          </div>
+          <span id="convert-view-meta" class="convert-view-meta"></span>
+        </header>
+
+        <div id="convert-view-preview" class="convert-view-preview">
+          <img id="convert-output-img" class="convert-output-img hidden" alt="Converted diagram" />
+          <div id="convert-output-svg" class="convert-output-svg hidden"></div>
+          <pre id="convert-output-sql-wrap" class="convert-output-sql hidden"><code id="convert-output-sql"></code></pre>
+        </div>
+
+        <div id="convert-view-error" class="convert-view-error hidden">
+          <span class="convert-view-error-icon">⚠️</span>
+          <div>
+            <h3 id="convert-view-error-title">Falha na conversão</h3>
+            <p id="convert-view-error-message"></p>
+          </div>
+        </div>
+
+        <textarea id="convert-output-base64" hidden readonly aria-hidden="true"></textarea>
+
+        <footer class="convert-view-actions">
+          <button id="convert-view-btn-open-editor" type="button" class="btn">
+            <span>✏️</span>
+            <span id="lbl-convert-view-open-editor">Abrir no Editor</span>
+          </button>
+          <button id="convert-view-btn-download" type="button" class="btn btn-primary hidden">
+            <span>⬇️</span>
+            <span id="lbl-convert-view-download">Baixar novamente</span>
+          </button>
+        </footer>
       </div>
     </div>
   </div>
