@@ -1,6 +1,6 @@
 {
   "name": "neko-model",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Standalone Chen ER Diagram DSL Parser and SVG Renderer",
   "type": "module",
   "main": "dist/chen-er.umd.js",

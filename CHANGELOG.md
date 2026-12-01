@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v1.9.0] - 2026-12-01
+
+### Features
+
+- add canvas properties, sql dialect support, and conceptual minmax notation (`fd09211`)
+- **playground:** anchor canvas zoom to cursor and default grid to subtle (`5dc3ccd`)
+
 ## [v1.8.0] - 2026-12-01
 
 ### Features
