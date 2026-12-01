@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v1.10.0] - 2026-12-01
+
+### Features
+
+- **playground:** update conceptual guide examples to minmax notation (`1ef9659`)
+- add visual composite attributes and child manual positioning (`b3e4fdd`)
+
 ## [v1.9.0] - 2026-12-01
 
 ### Features
