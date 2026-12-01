@@ -35,20 +35,21 @@ Try it right in your browser (no installation required): **[https://ricardoteix.
 ## 🚀 Key Features
 
 ### Modeling Engines
-- **Conceptual Model (`chenER`)**: Bilingual declarative DSL (EN & PT-BR) for strong/weak entities, regular/identifying relationships, attributes (primary key, partial key, multivalued, derived, composite), specializations/generalizations (`disjoint`/`overlapping`, `partial`/`total`), and cardinality/role connections.
-- **Logical Relational Model (`logicalER` / `modeloLogico`)**: Tables with typed columns, visual constraint badges (`PK`, `FK`, `NN`, `UQ`), identifying (solid) and non-identifying (dashed) relationships, supporting **Crow's Foot**, **Numeric `(1,1)` / `(0,n)`**, or **Both** notations simultaneously (default).
+- **Conceptual Model (`chenER`)**: Bilingual declarative DSL (EN & PT-BR) for strong/weak entities, regular/identifying relationships, attributes (primary key, partial key, multivalued, derived, composite with visual editing and per-child manual positioning), specializations/generalizations (`disjoint`/`overlapping`, `partial`/`total`), and native support for Unicode identifiers (accents) and quoted names with spaces.
+- **Conceptual `(min, max)` & Classic Chen Notation**: Supports **`notation minmax`** (Playground & Guide default — look-across `(0, 1)`, `(1, 1)`, `(0, N)`, `(1, N)` single-line connections) and **`notation chen`** (`1`/`N`/`M` with double lines `==` for total participation), with lossless bidirectional conversion in the side inspector.
+- **Logical Relational Model (`logicalER` / `modeloLogico`)**: Tables with typed columns, visual constraint badges (`PK`, `FK`, `NN`, `UQ`), inline SQL dialect directive (`dialect postgresql | mysql | sqlite`) with DBMS-specific type suggestions, identifying (solid) and non-identifying (dashed) relationships, supporting **Crow's Foot**, **Numeric `(1,1)` / `(0,n)`**, or **Both** notations simultaneously (default).
 - **Automatic Foreign Key Creation**: Dragging a connection port from Table A to Table B on the logical canvas creates the relationship and automatically appends the corresponding `FK` column derived from Table A's `PK`.
 - **Sticky Notes & Annotations (`note` / `nota`)**: Folded-corner visual notes with a default light-yellow background (`#fef9c3`), customizable pastel swatches, multiline text, and **dotted annotation links** to any element in both modes.
 
 ### Conversion & Code Generation
-- **Automated Conceptual → Logical Converter**: Applies classical ER-to-Relational mapping rules (Elmasri & Navathe / Heuser), heuristic SQL data type inference, and 3 selectable specialization strategies — featuring a live preview modal and instant `Ctrl+Z` undo.
-- **Multi-Dialect SQL DDL Export**: Generates topologically ordered `CREATE TABLE` scripts (parent tables before child tables), composite PK/FK constraints, automatic reserved-word quoting, and support for **PostgreSQL**, **MySQL (InnoDB)**, and **SQLite**.
+- **Automated Conceptual → Logical Converter**: Applies classical ER-to-Relational mapping rules (Elmasri & Navathe / Heuser) with full support for both `(min, max)` and classic Chen cardinalities, heuristic SQL data type inference, and 3 selectable specialization strategies — featuring a live preview modal and instant `Ctrl+Z` undo.
+- **Multi-Dialect SQL DDL Export**: Generates topologically ordered `CREATE TABLE` scripts (parent tables before child tables), composite PK/FK constraints, automatic reserved-word quoting, and support for **PostgreSQL**, **MySQL (InnoDB)**, and **SQLite** (automatically inherited from the diagram's `dialect` directive).
 
-### Playground Workspace
-- **Bidirectional Visual Editor + CodeMirror 6**: Collapsible code panel with bilingual syntax highlighting kept in real-time sync with the interactive SVG canvas.
-- **Flexible Viewport Modes**: **Free 1:1** (default infinite-canvas feel without camera jumps) or **Auto-fit** clamped to `1.0x`, plus 1:1 SVG matrix-tracked cursor dragging.
-- **Clean UI & Persistent Preferences**: Hamburger menu, *Preferences* submenu persisted in `localStorage` (theme, language, attribute spacing, logical notation, viewport mode, grid color), Welcome Onboarding Modal, interactive Guide & Examples drawer, and About modal with dynamic build version badge.
-- **Multiple Formats**: Open/save `.nkm` files (auto-detecting Conceptual vs Logical), export **vector SVG**, **high-res 2x PNG**, and **SQL DDL (`.sql`)**.
+### Playground Workspace & Automation
+- **Bidirectional Visual Editor + CodeMirror 6**: Collapsible code panel with bilingual syntax highlighting kept in real-time sync with the interactive SVG canvas — including visual creation and editing of composite attributes on Entities, Relationships, and Attributes.
+- **Canvas Properties & Smooth Navigation**: Click the empty canvas to view diagram counts and adjust theme, viewport mode (**Free 1:1** or **Auto-fit**), grid (default **Subtle**), conceptual/logical notation, and SQL dialect. Includes **cursor-anchored zoom** and 1:1 SVG matrix-tracked cursor dragging.
+- **Clean UI & Persistent Preferences**: Hamburger menu, *Preferences* submenu persisted in `localStorage`, Welcome Onboarding Modal, interactive Guide & Examples drawer (13 conceptual examples in `(min, max)` + logical examples), and About modal with dynamic build version badge.
+- **Multiple Formats & LLM Automation**: Open/save `.nkm`, export **SVG**, **PNG (2x)**, and **SQL DDL (`.sql`)**, plus Base64 URL conversion route (**`#/convert`**), **`llms.txt`**, and standalone ESM bundle (**`lib/neko-model.mjs`**).
 
 ---
 
@@ -84,6 +85,7 @@ Conceptual diagrams start with the `chenER` header and accept line comments usin
 | Concept | English (EN) | Portuguese (PT-BR) |
 | :--- | :--- | :--- |
 | Theme config | `theme` | `tema` |
+| Cardinality notation | `notation` (`minmax` \| `chen`) | `notacao` (`minmax` \| `chen`) |
 | Attribute layout | `attribute_layout` | `layout_atributos` |
 | Strong / weak entity | `entity` / `weak_entity` | `entidade` / `entidade_fraca` |
 | Regular / identifying relationship | `relationship` / `identifying_relationship` | `relacionamento` / `relacionamento_identificador` |
@@ -94,21 +96,22 @@ Conceptual diagrams start with the `chenER` header and accept line comments usin
 ### Complete Example (`chenER`)
 
 ```chenER
-// Conceptual Order Model
+// Conceptual Order Model (Min-Max Notation)
 chenER
 theme default                 // Options: default, dark, forest, neutral
+notation minmax               // Options: minmax (Playground default) or chen
 attribute_layout manual       // Options: manual (default), default, zigzag, classic
 
 entity Customer [pos: 180, 220] {
   id key
   name
   phones multivalued
-  address composite(street, city, zip)
+  address composite(street [offset: -90, -40], city, zip)
 }
 
 weak_entity Order [pos: 620, 220] {
   order_no weak_key
-  order_date
+  "Order Date"
   total_amount derived
 }
 
@@ -116,8 +119,8 @@ identifying_relationship Places [pos: 400, 220] {
   sales_channel
 }
 
-Customer -- Places : 1
-Places == Order : N
+Customer -- Places : (0, N)
+Places -- Order : (1, 1)
 
 specialization CustomerType [pos: 180, 440] {
   type: disjoint              // disjoint (d) or overlapping (o)
@@ -135,10 +138,13 @@ entity Company [pos: 280, 560] {
 }
 ```
 
-### Positioning & Styling in Conceptual Mode
+> **`minmax` vs `chen` notation:** Under `minmax` (Heuser / Elmasri look-across), all relationship links use single lines (`--`) with `(min, max)` pairs such as `(0, 1)`, `(1, 1)`, `(0, N)`, or `(1, N)`. If you prefer classic Chen (`notation chen`), use single cardinalities (`1`, `N`, `M`) with `--` (partial participation) or `==` (total participation / double line). In the Playground you can switch notations in **Canvas Properties** with automatic lossless conversion.
+
+### Identifiers, Positioning & Styling in Conceptual Mode
+- **Unicode & quoted identifiers**: accented letters work directly unquoted (`número`, `endereço`, `Código`); multi-word names with spaces can be double-quoted (`"Order Date"`).
 - **Absolute coordinates (`pos`)**: `[pos: X, Y]` pins a node's center on the canvas (updated live as you drag elements).
-- **Relative direction (`dir`)**: on connections (`--` partial or `==` total), `[dir: left|right|up|down]` guides automatic layout propagation.
-- **Attribute offset (`offset`)**: `[offset: dx, dy]` positions an attribute relative to its parent (with smooth cascade dragging when moving the parent).
+- **Relative direction (`dir`)**: on connections (`--` or `==`), `[dir: left|right|up|down]` guides automatic layout propagation.
+- **Attribute & sub-attribute offset (`offset`)**: `[offset: dx, dy]` positions both root attributes and individual sub-attributes inside `composite(...)` relative to their parent (with smooth cascade dragging and expanded automatic fan spacing for 4+ sub-attributes).
 - **Custom colors**: `[fill: #e3f2fd, stroke: #1e88e5, text: #0d47a1, strokeWidth: 2]` (supports quoted or unquoted `#hex` colors).
 
 ---
@@ -147,12 +153,14 @@ entity Company [pos: 280, 560] {
 
 Logical diagrams start with the `logicalER` (or `modeloLogico` / `logicoER`) header and are detected automatically whenever you open a `.nkm` file.
 
-### Configuration & Cardinality Notation
+### Configuration, SQL Dialect & Cardinality Notation
 
-Switch connector notation via **Preferences → Logical Notation** or directly in DSL:
-- `both` *(default)*: renders **Crow's Foot symbols + `(min,max)` numeric labels** together.
-- `crowsfoot`: renders **Crow's Foot** symbols only.
-- `numeric`: renders **`(1,1)` / `(0,1)` / `(1,n)` / `(0,n)`** labels only.
+Adjust settings via **Canvas Properties**, **Preferences → Logical Notation**, or directly in DSL:
+- **`notation` / `notacao`**:
+  - `both` *(default)*: renders **Crow's Foot symbols + `(min,max)` numeric labels** together.
+  - `crowsfoot`: renders **Crow's Foot** symbols only.
+  - `numeric`: renders **`(1,1)` / `(0,1)` / `(1,n)` / `(0,n)`** labels only.
+- **`dialect` / `dialeto`**: `postgresql` *(default)*, `mysql`, or `sqlite` — persisted in the DSL, drives DBMS-specific column type dropdown suggestions in the inspector, and pre-selects the target dialect for SQL export and `#/convert?output=SQL`.
 
 | Cardinality | Crow's Foot DSL Token | Numeric DSL Syntax | Visual Label |
 | :--- | :---: | :---: | :---: |
@@ -177,6 +185,7 @@ Switch connector notation via **Preferences → Logical Notation** or directly i
 logicalER
 theme default
 notation both
+dialect postgresql
 
 table Customer [pos: 180, 220] {
   customer_id: int [pk, not null]
@@ -296,10 +305,12 @@ CREATE TABLE IF NOT EXISTS "Order" (
 
 ## 🎨 Playground, Themes, Shortcuts & Exports
 
-### Themes & Preferences (persisted in `localStorage`)
+### Themes, Canvas Properties & Preferences (persisted in `localStorage`)
+- **Canvas Properties**: clicking any empty area of the canvas opens a diagram summary with quick controls for **Theme**, **Viewport Mode**, **Grid**, **Conceptual Notation (`minmax` / `chen`)**, **Attribute Spacing**, **Logical Notation**, and **SQL Dialect**.
+- **Visual Composite Attributes**: add sub-attributes directly in the **Entity**, **Relationship**, or **Attribute** inspector (checking *Composite (⑂)*), or click any existing attribute with the `⚬ Attribute` canvas tool; each sub-attribute can be dragged individually for manual positioning.
 - **Themes**: `default` (light), `dark`, `forest`, and `neutral` (high-contrast B&W).
-- **Viewport Mode**: **Free 1:1** (default — 1 SVG unit = 1 screen pixel) or **Auto-fit** (clamped to `1.0x` max scale).
-- **Grid**: toggle snap-to-grid (`10px`, `20px`, `40px`) and customize grid color with presets (*Subtle*, *Default*, *Contrast*) or a free color picker.
+- **Viewport Mode & Zoom**: **Free 1:1** (default — 1 SVG unit = 1 screen pixel) or **Auto-fit** (clamped to `1.0x` max scale), with **cursor-anchored mouse-wheel zoom**.
+- **Grid**: toggle snap-to-grid (`10px`, `20px`, `40px`) and customize grid color with presets (*Subtle* as default, *Default*, *Contrast*) or a free color picker.
 - **Language**: instant toggle between **Português (PT-BR)** and **English (EN)**.
 
 ### Keyboard Shortcuts
@@ -310,13 +321,18 @@ CREATE TABLE IF NOT EXISTS "Order" (
 | `Ctrl + Z` / `Ctrl + Y` | Undo / Redo |
 | `Delete` / `Backspace` | Delete selected nodes or connections |
 | `Ctrl + Click` / Background drag | Multi-selection (Marquee) for group drag or H/V alignment |
-| `Mouse Wheel` | Zoom in / Zoom out |
+| `Mouse Wheel` | Cursor-anchored zoom in / zoom out |
 
-### Export Formats
+### Export Formats & Automation (`#/convert` & `llms.txt`)
 - **`.nkm`**: save & reopen DSL source files (auto-detects Conceptual vs Logical).
 - **`.svg`**: clean, standalone vector graphics (no interactive handles).
 - **`.png`**: crisp high-resolution (`2x` Retina) raster image.
 - **`.sql`**: executable SQL DDL script (in Logical mode).
+- **URL Converter (`#/convert`)**: convert any Base64/Base64URL-encoded diagram directly to `PNG`, `SVG`, or `SQL` via link:
+  ```
+  https://ricardoteix.github.io/neko-model/#/convert?in=<BASE64_UTF8_DSL>&output=PNG
+  ```
+- **LLM & Script Automation**: see **[`llms.txt`](https://ricardoteix.github.io/neko-model/llms.txt)** for the full headless/agent integration contract (including browserless rendering via the published standalone ESM bundle at `https://ricardoteix.github.io/neko-model/lib/neko-model.mjs`).
 
 ---
 
@@ -335,6 +351,7 @@ import {
 
 const conceptualCode = `
 chenER
+notation minmax
 entity Customer {
   id key
   name
@@ -344,8 +361,8 @@ entity Order {
   order_date
 }
 relationship Places
-Customer -- Places : 1
-Places == Order : N
+Customer -- Places : (0, N)
+Places -- Order : (1, 1)
 `;
 
 // 1. Render SVG (automatically detects chenER vs logicalER/modeloLogico)

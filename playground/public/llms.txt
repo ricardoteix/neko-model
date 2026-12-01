@@ -1,6 +1,6 @@
 # Neko Model
 
-> Declarative ER diagram compiler and interactive Playground for Conceptual (Peter Chen notation) and Logical (Relational / Crow's Foot + numeric cardinality) database modeling, hosted statically on GitHub Pages.
+> Declarative ER diagram compiler and interactive Playground for Conceptual (Peter Chen & `(min, max)` notation) and Logical (Relational / Crow's Foot + numeric cardinality) database modeling, with SQL DDL export, hosted statically on GitHub Pages.
 
 - Playground URL: https://ricardoteix.github.io/neko-model/
 - Standalone ESM Library (Node.js / Browser): https://ricardoteix.github.io/neko-model/lib/neko-model.mjs
@@ -22,7 +22,7 @@ https://ricardoteix.github.io/neko-model/#/convert?in=<BASE64_UTF8_DSL>&output=P
 - `output` (optional, default `SVG`): `PNG`, `SVG`, or `SQL` (case-insensitive). If `output=SQL` is given a `chenER` conceptual diagram, it is automatically converted to a Logical model before generating SQL DDL.
 - `theme` (optional): `default`, `dark`, `forest`, or `neutral`.
 - `notation` (optional, Logical only): `both`, `crowsfoot`, or `numeric`.
-- `dialect` (optional, SQL only, default `postgresql`): `postgresql`, `mysql`, or `sqlite`.
+- `dialect` (optional, SQL only): `postgresql`, `mysql`, or `sqlite`. Defaults to the diagram's `dialect`/`dialeto` directive when present, otherwise `postgresql`.
 - `scale` (optional, PNG only, default `2`): numeric scale factor clamped between `1` and `4`.
 - `filename` (optional, default `neko-diagram`): base filename without extension.
 - `download` (optional, default `true`): set `download=false` to skip automatic browser download (useful in headless automation).
@@ -49,6 +49,7 @@ node --input-type=module -e '
 
   const dsl = `logicalER
   theme default
+  dialect postgresql
   table Customer {
     id: int [pk, not null]
     name: varchar(100) [not null]
@@ -69,26 +70,34 @@ Available exports in `lib/neko-model.mjs`:
 - `render(dsl, options?)` -> SVG string (auto-detects `chenER` vs `logicalER`)
 - `detectDiagramKind(dsl)` -> `"conceptual" | "logical"`
 - `parseDSL(dsl)` / `stringifyAST(ast)`
+- `convertConceptualNotation(ast, "minmax" | "chen")` -> converts between `(min, max)` and classic Chen notation
+- `parseMinMaxCardinality(label)` / `formatMinMaxCardinality(min, max)` / `extractMaxCardinality(label)`
 - `parseLogicalDSL(dsl)` / `stringifyLogicalAST(ast)`
 - `convertConceptualToLogical(conceptualAst, options?)` -> `{ ast, summary }`
-- `generateSQL(logicalAst, { dialect: "postgresql" | "mysql" | "sqlite", onDelete?, includeIfNotExists?, includeDropTables? })` -> SQL DDL string
+- `generateSQL(logicalAst, { dialect?: "postgresql" | "mysql" | "sqlite", onDelete?, includeIfNotExists?, includeDropTables? })` -> SQL DDL string
+- `SQL_TYPES_BY_DIALECT` / `getSqlTypesForDialect(dialect)`
 
 ---
 
 ## 3. Neko Model DSL Quick Reference
 
 ### Conceptual Model (`chenER`)
-Supports English and Portuguese (`entidade`, `relacionamento`, `especializacao`, `chave`, `multivalorado`, `derivado`, `composto(...)`, `nota`).
+Supports English and Portuguese (`tema`, `notacao`, `layout_atributos`, `entidade`, `entidade_fraca`, `relacionamento`, `relacionamento_identificador`, `especializacao`, `chave`, `chave_parcial`, `multivalorado`, `derivado`, `composto(...)`, `nota`).
+
+- **Notation**: `notation minmax` (recommended default — single-line `--` connections with look-across `(min, max)` pairs like `(0, 1)`, `(1, 1)`, `(0, N)`, `(1, N)`) or `notation chen` (classic `1`/`N`/`M` with `--` partial and `==` total participation double lines).
+- **Identifiers**: Unicode letters/accents are supported unquoted (e.g. `número`, `endereço`); identifiers with spaces can be double-quoted (e.g. `"Date of Birth"`).
+- **Positioning metadata**: Elements accept `[pos: X, Y]`, root attributes and composite sub-attributes accept `[offset: dx, dy]` (relative to their parent) or `[pos: X, Y]`, and note links in `chenER` use `--`.
 
 ```text
 chenER
 theme default
+notation minmax
 
 entity Customer {
   id key
   name
   phones multivalued
-  address composite(street, city)
+  address composite(street [offset: -90, -40], city, zip)
 }
 
 entity Order {
@@ -100,20 +109,24 @@ relationship Places {
   created_at
 }
 
-Customer -- Places : 1
-Places == Order : N
+Customer -- Places : (0, N)
+Places -- Order : (1, 1)
 
 note N1 "Business rule: every order belongs to a customer"
-N1 .. Order
+N1 -- Order
 ```
 
 ### Logical Relational Model (`logicalER` / `modeloLogico`)
-Supports English and Portuguese (`tabela`, `tema`, `notacao`, `nota`).
+Supports English and Portuguese (`tabela`, `tema`, `notacao`, `dialeto`, `nota`).
+
+- **Notation**: `notation both` (default — Crow's Foot + numeric `(min,max)`), `crowsfoot`, or `numeric`.
+- **SQL Dialect**: `dialect postgresql` (default), `dialect mysql`, or `dialect sqlite` (PT-BR: `dialeto`).
 
 ```text
 logicalER
 theme default
 notation both
+dialect postgresql
 
 table Customer {
   customer_id: int [pk, not null]

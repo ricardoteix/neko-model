@@ -35,20 +35,21 @@ Acesse diretamente no navegador (sem instalação): **[https://ricardoteix.githu
 ## 🚀 Recursos Principais
 
 ### Motores de Modelagem
-- **Modelo Conceitual (`chenER`)**: Sintaxe declarativa bilíngue (PT-BR e EN) para entidades fortes/fracas, relacionamentos comuns/identificadores, atributos (chave, parcial, multivalorado, derivado, composto), especializações/generalizações (`disjunta`/`sobreposta`, `parcial`/`total`) e conexões com cardinalidade/papel.
-- **Modelo Lógico Relacional (`modeloLogico` / `logicalER`)**: Tabelas com colunas tipadas, badges visuais (`PK`, `FK`, `NN`, `UQ`), relacionamentos identificadores (linha sólida) e não-identificadores (linha tracejada), com suporte a **Pé-de-Galinha (Crow's Foot)**, **Numérica `(1,1)` / `(0,n)`** (estilo brModelo/Heuser) ou **Ambos** simultaneamente (padrão).
+- **Modelo Conceitual (`chenER`)**: Sintaxe declarativa bilíngue (PT-BR e EN) para entidades fortes/fracas, relacionamentos comuns/identificadores, atributos (chave, parcial, multivalorado, derivado, composto com edição visual e posicionamento manual por sub-atributo), especializações/generalizações (`disjunta`/`sobreposta`, `parcial`/`total`) e suporte nativo a identificadores Unicode (acentos) e nomes com espaços entre aspas.
+- **Notação Conceitual `(min, max)` e Chen Clássica**: Suporta **`notacao minmax`** (padrão no Playground e Guia — cardinalidade look-across `(0, 1)`, `(1, 1)`, `(0, N)`, `(1, N)` em linhas simples) e **`notacao chen`** (`1`/`N`/`M` com linhas duplas `==` para participação total), com conversão bidirecional sem perda no painel lateral.
+- **Modelo Lógico Relacional (`modeloLogico` / `logicalER`)**: Tabelas com colunas tipadas, badges visuais (`PK`, `FK`, `NN`, `UQ`), diretiva de dialeto SQL (`dialeto postgresql | mysql | sqlite`) com sugestões de tipos por SGBD, relacionamentos identificadores (linha sólida) e não-identificadores (linha tracejada), com suporte a **Pé-de-Galinha (Crow's Foot)**, **Numérica `(1,1)` / `(0,n)`** (estilo brModelo/Heuser) ou **Ambos** simultaneamente (padrão).
 - **Criação Automática de FK**: Ao arrastar uma ligação entre duas tabelas no canvas lógico, o editor cria o relacionamento e já adiciona automaticamente a coluna `FK` baseada na `PK` da tabela de origem.
 - **Notas / Anotações (`nota` / `note`)**: Post-its visuais com fundo amarelo claro padrão (`#fef9c3`), paleta pastel personalizável, suporte a múltiplas linhas e **ligações pontilhadas** com qualquer elemento em ambos os modelos.
 
 ### Conversão & Geração de Código
-- **Conversor Automático Conceitual → Lógico**: Aplica regras clássicas de mapeamento ER → Relacional (Elmasri & Navathe / Heuser), inferência heurística de tipos SQL e escolha entre 3 estratégias de especialização — com modal de prévia em tempo real e retorno instantâneo via `Ctrl+Z`.
-- **Exportação SQL DDL Multi-Dialeto**: Gera scripts `CREATE TABLE` ordenados topologicamente (tabelas pai antes de filhas), com PKs/FKs compostas, escape de palavras reservadas e suporte a **PostgreSQL**, **MySQL (InnoDB)** e **SQLite**.
+- **Conversor Automático Conceitual → Lógico**: Aplica regras clássicas de mapeamento ER → Relacional (Elmasri & Navathe / Heuser) com suporte completo a cardinalidades `(min, max)` e Chen clássica, inferência heurística de tipos SQL e escolha entre 3 estratégias de especialização — com modal de prévia em tempo real e retorno instantâneo via `Ctrl+Z`.
+- **Exportação SQL DDL Multi-Dialeto**: Gera scripts `CREATE TABLE` ordenados topologicamente (tabelas pai antes de filhas), com PKs/FKs compostas, escape de palavras reservadas e suporte a **PostgreSQL**, **MySQL (InnoDB)** e **SQLite** (herdados automaticamente da diretiva `dialeto` do diagrama).
 
-### Experiência do Playground
-- **Editor Visual Bidirecional + CodeMirror 6**: Painel de código recolhível com destaque de sintaxe bilíngue sincronizado em tempo real com o canvas interativo.
-- **Enquadramento Flexível**: Modo **Livre 1:1** (padrão estilo Figma/Excalidraw sem saltos de câmera) ou **Auto-ajustar (Fit)** com trava máxima de `1.0x`, além de arraste 1:1 travado sob o cursor.
-- **Interface Limpa & Preferências Persistentes**: Menu hambúrguer, submenu *Preferências* salvo em `localStorage` (tema, idioma, espaçamento de atributos, notação lógica, enquadramento e cor da grade), modal de Boas-Vindas, Guia & Exemplos interativo e modal Sobre com versão dinâmica.
-- **Múltiplos Formatos**: Abrir/salvar `.nkm` (com detecção automática entre Conceitual e Lógico), exportar **SVG vetorial**, **PNG em alta resolução (2x)** e **SQL DDL (`.sql`)**.
+### Experiência do Playground & Automação
+- **Editor Visual Bidirecional + CodeMirror 6**: Painel de código recolhível com destaque de sintaxe bilíngue sincronizado em tempo real com o canvas interativo — incluindo criação e edição visual de atributos compostos em Entidades, Relacionamentos e Atributos.
+- **Propriedades do Canvas & Navegação Fluida**: Clique no fundo vazio para inspecionar o resumo do diagrama e ajustar tema, enquadramento (**Livre 1:1** ou **Auto-ajustar**), grade (padrão **Sutil**), notação conceitual/lógica e dialeto SQL. Inclui **zoom ancorado no cursor** e arraste 1:1 travado sob o ponteiro.
+- **Interface Limpa & Preferências Persistentes**: Menu hambúrguer, submenu *Preferências* salvo em `localStorage`, modal de Boas-Vindas, Guia & Exemplos interativo (13 exemplos conceituais em `(min, max)` + exemplos lógicos) e modal Sobre com versão dinâmica.
+- **Múltiplos Formatos & Automação para LLMs**: Abrir/salvar `.nkm`, exportar **SVG**, **PNG (2x)** e **SQL DDL (`.sql`)**, além de rota de conversão via URL (**`#/convert`** com Base64), **`llms.txt`** e bundle ESM standalone (**`lib/neko-model.mjs`**).
 
 ---
 
@@ -84,6 +85,7 @@ Os diagramas conceituais iniciam com o cabeçalho `chenER` e aceitam comentário
 | Conceito | Português (PT-BR) | Inglês (EN) |
 | :--- | :--- | :--- |
 | Configuração de tema | `tema` | `theme` |
+| Notação de cardinalidade | `notacao` (`minmax` \| `chen`) | `notation` (`minmax` \| `chen`) |
 | Layout de atributos | `layout_atributos` | `attribute_layout` |
 | Entidade forte / fraca | `entidade` / `entidade_fraca` | `entity` / `weak_entity` |
 | Relacionamento / identificador | `relacionamento` / `relacionamento_identificador` | `relationship` / `identifying_relationship` |
@@ -94,21 +96,22 @@ Os diagramas conceituais iniciam com o cabeçalho `chenER` e aceitam comentário
 ### Exemplo Completo (`chenER`)
 
 ```chenER
-// Modelo Conceitual de Pedidos
+// Modelo Conceitual de Pedidos (Notação Min-Max)
 chenER
 tema default                 // Opções: default, dark, forest, neutral
+notacao minmax               // Opções: minmax (padrão no Playground) ou chen
 layout_atributos manual      // Opções: manual (padrão), default, zigzag, classic
 
 entidade Cliente [pos: 180, 220] {
   id chave
   nome
   telefones multivalorado
-  endereco composto(rua, cidade, cep)
+  endereco composto(rua [offset: -90, -40], cidade, cep)
 }
 
 entidade_fraca Pedido [pos: 620, 220] {
   numero_pedido chave_parcial
-  data_pedido
+  "Data do Pedido"
   valor_total derivado
 }
 
@@ -116,8 +119,8 @@ relacionamento_identificador Realiza [pos: 400, 220] {
   canal_venda
 }
 
-Cliente -- Realiza : 1
-Realiza == Pedido : N
+Cliente -- Realiza : (0, N)
+Realiza -- Pedido : (1, 1)
 
 especializacao TipoCliente [pos: 180, 440] {
   tipo: disjunta             // disjunta (d) ou sobreposta (o)
@@ -135,10 +138,13 @@ entidade PessoaJuridica [pos: 280, 560] {
 }
 ```
 
-### Posicionamento e Estilo no Conceitual
+> **Notação `minmax` vs `chen`:** Na notação `minmax` (padrão Heuser/Elmasri look-across), todas as conexões de relacionamento usam linha simples (`--`) com pares `(min, max)` como `(0, 1)`, `(1, 1)`, `(0, N)` ou `(1, N)`. Caso prefira a notação clássica de Chen (`notacao chen`), use cardinalidades simples (`1`, `N`, `M`) com `--` (participação parcial) ou `==` (participação total / linha dupla). No Playground você pode alternar entre as duas notações no painel **Propriedades do Canvas** com conversão automática.
+
+### Identificadores, Posicionamento e Estilo no Conceitual
+- **Identificadores Unicode e com espaços**: nomes com acentos funcionam diretamente sem aspas (`número`, `endereço`, `Código`); nomes com espaços podem ser envolvidos em aspas duplas (`"Data de Nascimento"`).
 - **Coordenada absoluta (`pos`)**: `[pos: X, Y]` fixa o centro do elemento (atualizado automaticamente ao arrastar no canvas).
-- **Direção relativa (`dir`)**: em conexões (`--` parcial ou `==` total), `[dir: left|right|up|down]` orienta a propagação do layout automático.
-- **Offset de atributo (`offset`)**: `[offset: dx, dy]` ajusta a posição relativa do atributo ao elemento pai (com arraste em cascata ao mover o pai).
+- **Direção relativa (`dir`)**: em conexões (`--` ou `==`), `[dir: left|right|up|down]` orienta a propagação do layout automático.
+- **Offset de atributo e sub-atributo (`offset`)**: `[offset: dx, dy]` ajusta a posição relativa tanto de atributos raiz quanto de sub-atributos dentro de `composto(...)` (com arraste em cascata ao mover o pai e espaçamento automático expandido para 4+ sub-atributos).
 - **Cores customizadas**: `[fill: #e3f2fd, stroke: #1e88e5, text: #0d47a1, strokeWidth: 2]` (aceita cores hex com ou sem aspas).
 
 ---
@@ -147,12 +153,14 @@ entidade PessoaJuridica [pos: 280, 560] {
 
 Os diagramas lógicos iniciam com o cabeçalho `modeloLogico` (ou `logicalER` / `logicoER`) e são detectados automaticamente ao abrir qualquer arquivo `.nkm`.
 
-### Configurações e Notação de Cardinalidade
+### Configurações, Dialeto SQL e Notação de Cardinalidade
 
-Você pode alternar o estilo visual das conexões no menu **Preferências → Notação Lógica** ou direto na DSL:
-- `both` *(padrão)*: exibe **Pé-de-Galinha + rótulo numérico `(min,max)`** juntos.
-- `crowsfoot`: exibe apenas símbolos **Pé-de-Galinha**.
-- `numeric`: exibe apenas rótulos **`(1,1)` / `(0,1)` / `(1,n)` / `(0,n)`** (estilo brModelo/Heuser).
+Você pode ajustar no painel **Propriedades do Canvas**, em **Preferências → Notação Lógica** ou direto na DSL:
+- **`notacao` / `notation`**:
+  - `both` *(padrão)*: exibe **Pé-de-Galinha + rótulo numérico `(min,max)`** juntos.
+  - `crowsfoot`: exibe apenas símbolos **Pé-de-Galinha**.
+  - `numeric`: exibe apenas rótulos **`(1,1)` / `(0,1)` / `(1,n)` / `(0,n)`** (estilo brModelo/Heuser).
+- **`dialeto` / `dialect`**: `postgresql` *(padrão)*, `mysql` ou `sqlite` — define o SGBD alvo no código, adapta as sugestões de tipos de coluna no inspetor e pré-seleciona o dialeto na exportação SQL e em `#/convert?output=SQL`.
 
 | Cardinalidade | Símbolo DSL (Crow's Foot) | Sintaxe Numérica DSL | Rótulo Visual |
 | :--- | :---: | :---: | :---: |
@@ -177,6 +185,7 @@ Você pode alternar o estilo visual das conexões no menu **Preferências → No
 modeloLogico
 tema default
 notacao both
+dialeto postgresql
 
 tabela Cliente [pos: 180, 220] {
   id_cliente: int [pk, not null]
@@ -296,10 +305,12 @@ CREATE TABLE IF NOT EXISTS Pedido (
 
 ## 🎨 Playground, Temas, Atalhos e Exportações
 
-### Temas & Preferências (salvos em `localStorage`)
+### Temas, Propriedades do Canvas & Preferências (salvos em `localStorage`)
+- **Propriedades do Canvas**: ao clicar em qualquer área vazia do canvas, o painel lateral exibe o resumo de contagem do diagrama e atalhos rápidos para **Tema**, **Enquadramento**, **Grade**, **Notação Conceitual (`minmax` / `chen`)**, **Espaçamento de Atributos**, **Notação Lógica** e **Dialeto SQL**.
+- **Atributos Compostos Visuais**: adicione sub-atributos diretamente no inspetor de **Entidade**, **Relacionamento** ou **Atributo** (marcando *Composto (⑂)*), ou clique em um atributo existente com a ferramenta `⚬ Atributo` no canvas; cada sub-atributo pode ser arrastado individualmente para posicionamento manual.
 - **Temas**: `default` (claro), `dark` (escuro), `forest` (verde floresta) e `neutral` (P&B de alto contraste).
-- **Enquadramento**: **Livre 1:1** (padrão — 1 unidade SVG = 1 pixel) ou **Auto-ajustar (Fit)** (escala limitada a `1.0x`).
-- **Grade**: ativar/desativar snap (`10px`, `20px`, `40px`) e personalizar a cor da grade com presets (*Sutil*, *Padrão*, *Contraste*) ou seletor livre.
+- **Enquadramento & Zoom**: **Livre 1:1** (padrão — 1 unidade SVG = 1 pixel) ou **Auto-ajustar (Fit)** (escala limitada a `1.0x`), com **zoom ancorado na posição do cursor**.
+- **Grade**: ativar/desativar snap (`10px`, `20px`, `40px`) e personalizar a cor da grade com presets (*Sutil* como padrão, *Padrão*, *Contraste*) ou seletor livre.
 - **Idioma**: alternância dinâmica entre **Português (PT-BR)** e **English (EN)**.
 
 ### Atalhos de Teclado
@@ -310,13 +321,18 @@ CREATE TABLE IF NOT EXISTS Pedido (
 | `Ctrl + Z` / `Ctrl + Y` | Desfazer / Refazer |
 | `Delete` / `Backspace` | Excluir elementos ou conexões selecionados |
 | `Ctrl + Clique` / Arrastar no fundo | Seleção múltipla (Marquee) para mover ou alinhar (H/V) |
-| `Scroll do mouse` | Zoom in / Zoom out |
+| `Scroll do mouse` | Zoom in / Zoom out ancorado no cursor |
 
-### Exportações Disponíveis
+### Exportações Disponíveis & Automação (`#/convert` e `llms.txt`)
 - **`.nkm`**: salva e reabre o código fonte DSL (detecta automaticamente se é Conceitual ou Lógico).
 - **`.svg`**: imagem vetorial escalável e limpa (sem portas interativas).
 - **`.png`**: imagem rasterizada em alta resolução (`2x` Retina).
 - **`.sql`**: script SQL DDL completo (no modo Lógico).
+- **Conversor via URL (`#/convert`)**: converta qualquer diagrama codificado em Base64/Base64URL diretamente para `PNG`, `SVG` ou `SQL` via link:
+  ```
+  https://ricardoteix.github.io/neko-model/#/convert?in=<BASE64_UTF8_DSL>&output=PNG
+  ```
+- **Integração com LLMs e Scripts**: consulte **[`llms.txt`](https://ricardoteix.github.io/neko-model/llms.txt)** para o contrato completo de automação (incluindo uso sem navegador via bundle ESM publicado em `https://ricardoteix.github.io/neko-model/lib/neko-model.mjs`).
 
 ---
 
@@ -335,6 +351,7 @@ import {
 
 const conceptualCode = `
 chenER
+notacao minmax
 entidade Cliente {
   id chave
   nome
@@ -344,8 +361,8 @@ entidade Pedido {
   data_pedido
 }
 relacionamento Realiza
-Cliente -- Realiza : 1
-Realiza == Pedido : N
+Cliente -- Realiza : (0, N)
+Realiza -- Pedido : (1, 1)
 `;
 
 // 1. Renderizar SVG (detecta automaticamente chenER ou logicalER/modeloLogico)
