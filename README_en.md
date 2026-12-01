@@ -10,9 +10,11 @@ A declarative compiler, SVG renderer, and bidirectional visual editor for end-to
   Ellipses & Specializations                            Crow's Foot + (min,max) & Notes                               SQLite (CREATE TABLE)
 ```
 
-## 🌐 Online Playground
+## 🌐 Online Playground & Visual Beginner's Guide
 
-Try it right in your browser (no installation required): **[https://ricardoteix.github.io/neko-model/](https://ricardoteix.github.io/neko-model/)**
+- **Online Playground** (no installation required): **[https://ricardoteix.github.io/neko-model/](https://ricardoteix.github.io/neko-model/)**
+- **📖 Visual Beginner's Handbook (Carlos Alberto Heuser school — PT-BR)**: **[docs/guia-modelagem-heuser.md](./docs/guia-modelagem-heuser.md)** — illustrated step-by-step guide from zero to Logical ER & SQL `CREATE TABLE`
+- **⚡ 1-Page Heuser Cheat Sheet (PT-BR)**: **[docs/cola-rapida-heuser.md](./docs/cola-rapida-heuser.md)**
 
 ---
 

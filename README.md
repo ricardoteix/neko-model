@@ -10,9 +10,11 @@ Um compilador declarativo, renderizador SVG e editor visual bidirecional para **
   Elipses e Especializações                         Pé-de-Galinha + (min,max) e Notas                             SQLite (CREATE TABLE)
 ```
 
-## 🌐 Playground Online
+## 🌐 Playground Online & Guia Visual para Iniciantes
 
-Acesse diretamente no navegador (sem instalação): **[https://ricardoteix.github.io/neko-model/](https://ricardoteix.github.io/neko-model/)**
+- **Playground Online** (sem instalação): **[https://ricardoteix.github.io/neko-model/](https://ricardoteix.github.io/neko-model/)**
+- **📖 Apostila Visual para Iniciantes (Escola Heuser + Neko Model)**: **[docs/guia-modelagem-heuser.md](./docs/guia-modelagem-heuser.md)** — passo a passo ilustrado do zero até o Modelo Lógico e SQL `CREATE TABLE`
+- **⚡ Cola Rápida de 1 Página (Heuser / brModelo)**: **[docs/cola-rapida-heuser.md](./docs/cola-rapida-heuser.md)**
 
 ---
 
