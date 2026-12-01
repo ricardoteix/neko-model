@@ -11,6 +11,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const STORAGE_KEY_THEME = "neko_model_theme";
   const STORAGE_KEY_SPACING = "neko_model_spacing";
   const STORAGE_KEY_GRID_COLOR = "neko_model_grid_color";
+  const STORAGE_KEY_CANVAS_MODE = "neko_model_canvas_mode";
 
   const btnMenu = document.getElementById("btn-menu") as HTMLButtonElement;
   const hamburgerMenu = document.getElementById("hamburger-menu") as HTMLDivElement;
@@ -18,6 +19,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnMenuExportPng = document.getElementById("btn-menu-export-png") as HTMLButtonElement;
   const menuPreferencesToggle = document.getElementById("menu-preferences-toggle") as HTMLDivElement;
   const menuPreferencesContent = document.getElementById("menu-preferences-content") as HTMLDivElement;
+  const canvasModeSelect = document.getElementById("canvas-mode-select") as HTMLSelectElement;
+  let canvasMode: "free" | "autofit" = (localStorage.getItem(STORAGE_KEY_CANVAS_MODE) as any) || "free";
 
   const inputGridColor = document.getElementById("input-grid-color") as HTMLInputElement;
   const btnGridSubtle = document.getElementById("btn-grid-subtle") as HTMLButtonElement;
@@ -25,7 +28,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnGridContrast = document.getElementById("btn-grid-contrast") as HTMLButtonElement;
   const btnGridReset = document.getElementById("btn-grid-reset") as HTMLButtonElement;
 
+  const APP_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "1.5.0";
+
   const btnAbout = document.getElementById("btn-about") as HTMLButtonElement;
+  const toolboxVersionBadge = document.getElementById("toolbox-version-badge") as HTMLButtonElement;
   const aboutModal = document.getElementById("about-modal") as HTMLDivElement;
   const aboutBtnClose = document.getElementById("about-btn-close") as HTMLButtonElement;
   const aboutBtnDone = document.getElementById("about-btn-done") as HTMLButtonElement;
@@ -407,6 +413,9 @@ document.addEventListener("DOMContentLoaded", () => {
       // Wrap canvas content in viewport `<g>` group for panning and zooming
       wrapSVGViewport();
 
+      // Configure SVG viewBox according to canvasMode
+      updateCanvasViewport();
+
       // Hide error footer on success
       errorFooter.classList.add("hidden");
       
@@ -451,6 +460,34 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       });
       svgEl.appendChild(viewportG);
+    }
+  }
+
+  // Adjust interactive SVG viewBox according to current canvasMode (Livre 1:1 vs Auto-ajustar clamped to 1.0x)
+  function updateCanvasViewport() {
+    const svgEl = preview.querySelector("svg");
+    if (!svgEl) return;
+    const cWidth = preview.clientWidth || 1000;
+    const cHeight = preview.clientHeight || 700;
+
+    if (canvasMode === "free") {
+      svgEl.setAttribute("viewBox", `0 0 ${cWidth} ${cHeight}`);
+    } else {
+      if (!parsedAST) return;
+      const attribute_layout = spacingSelect.value as any;
+      const graph = layoutDiagram(parsedAST, { layout: (parsedAST.config as any)?.layout || "default", attribute_layout });
+      const diagWidth = graph.width || 800;
+      const diagHeight = graph.height || 600;
+      const minX = graph.minX ?? 0;
+      const minY = graph.minY ?? 0;
+
+      if (diagWidth <= cWidth && diagHeight <= cHeight) {
+        const ox = Math.round(minX - (cWidth - diagWidth) / 2);
+        const oy = Math.round(minY - (cHeight - diagHeight) / 2);
+        svgEl.setAttribute("viewBox", `${ox} ${oy} ${cWidth} ${cHeight}`);
+      } else {
+        svgEl.setAttribute("viewBox", `${minX} ${minY} ${diagWidth} ${diagHeight}`);
+      }
     }
   }
 
@@ -561,6 +598,24 @@ document.addEventListener("DOMContentLoaded", () => {
   btnGridReset?.addEventListener("click", () => {
     applyGridColor(null);
   });
+
+  // Canvas Viewport Mode logic
+  if (canvasModeSelect) {
+    canvasModeSelect.value = canvasMode;
+    canvasModeSelect.addEventListener("change", () => {
+      canvasMode = canvasModeSelect.value as "free" | "autofit";
+      localStorage.setItem(STORAGE_KEY_CANVAS_MODE, canvasMode);
+      updateCanvasViewport();
+    });
+  }
+
+  // Handle preview container resizing to update viewport viewBox
+  if (typeof ResizeObserver !== "undefined") {
+    const resizeObserver = new ResizeObserver(() => {
+      updateCanvasViewport();
+    });
+    resizeObserver.observe(preview);
+  }
 
   if (selectSnapSize) {
     selectSnapSize.addEventListener("change", () => {
@@ -1121,8 +1176,9 @@ document.addEventListener("DOMContentLoaded", () => {
             isDragging = true;
             dragId = id;
             dragType = type;
-            dragStartX = e.clientX;
-            dragStartY = e.clientY;
+            const startPt = getSVGPoint(e);
+            dragStartX = startPt.x;
+            dragStartY = startPt.y;
             currentDx = 0;
             currentDy = 0;
 
@@ -1205,8 +1261,9 @@ document.addEventListener("DOMContentLoaded", () => {
   // Global mouse move Listener for drag translations and link guide lines
   window.addEventListener("mousemove", (e: MouseEvent) => {
     if (isDragging && draggedNodes.length > 0) {
-      const rawDx = (e.clientX - dragStartX) / currentZoom;
-      const rawDy = (e.clientY - dragStartY) / currentZoom;
+      const currentPt = getSVGPoint(e);
+      const rawDx = currentPt.x - dragStartX;
+      const rawDy = currentPt.y - dragStartY;
       
       const anchorNode = draggedNodes.find(n => n.id === dragId) || draggedNodes[0];
       if (anchorNode) {
@@ -1480,6 +1537,12 @@ document.addEventListener("DOMContentLoaded", () => {
       if (btnGridContrEl) btnGridContrEl.textContent = mT.gridPresetContrast;
       const btnGridResEl = document.getElementById("btn-grid-reset");
       if (btnGridResEl) btnGridResEl.title = mT.gridReset;
+      const lblCanvasMode = document.getElementById("lbl-canvas-mode");
+      if (lblCanvasMode) lblCanvasMode.textContent = (t.header as any).canvasModeLabel || "Enquadramento:";
+      const optModeFree = document.getElementById("opt-mode-free");
+      if (optModeFree) optModeFree.textContent = (t.header as any).canvasModeFree || "Livre 1:1 (Padrão)";
+      const optModeAutofit = document.getElementById("opt-mode-autofit");
+      if (optModeAutofit) optModeAutofit.textContent = (t.header as any).canvasModeAutofit || "Auto-ajustar (Fit)";
       const lblMenuExportSvg = document.getElementById("lbl-menu-export-svg");
       if (lblMenuExportSvg) lblMenuExportSvg.textContent = t.header.exportSvg;
       const lblMenuExportPng = document.getElementById("lbl-menu-export-png");
@@ -1497,7 +1560,11 @@ document.addEventListener("DOMContentLoaded", () => {
       const aboutSub = document.getElementById("about-modal-subtitle");
       if (aboutSub) aboutSub.textContent = aT.subtitle;
       const aboutVers = document.getElementById("about-version-tag");
-      if (aboutVers) aboutVers.textContent = aT.version;
+      if (aboutVers) aboutVers.textContent = `${aT.versionPrefix || "Versão"} ${APP_VERSION}`;
+      if (toolboxVersionBadge) {
+        toolboxVersionBadge.textContent = `v${APP_VERSION}`;
+        toolboxVersionBadge.title = mT?.aboutTitle || aT.title;
+      }
       const aboutDesc = document.getElementById("about-desc-text");
       if (aboutDesc) aboutDesc.textContent = aT.description;
       const f1 = document.getElementById("about-feature-1");
@@ -2489,6 +2556,10 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   btnAbout?.addEventListener("click", () => {
+    openAboutModal();
+  });
+
+  toolboxVersionBadge?.addEventListener("click", () => {
     openAboutModal();
   });
 

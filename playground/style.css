@@ -920,6 +920,41 @@ body.neutral .about-license-tag {
   padding: 16px 8px;
   align-items: center;
   width: 100%;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.toolbox-footer {
+  margin-top: auto;
+  width: 100%;
+  padding: 8px 6px;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.toolbox-version-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  padding: 4px 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  width: 100%;
+  text-align: center;
+}
+
+.toolbox-version-btn:hover {
+  color: var(--color-text);
+  background: rgba(148, 163, 184, 0.14);
+  border-color: var(--border-color);
 }
 
 .tool-btn {

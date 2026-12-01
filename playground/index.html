@@ -96,6 +96,15 @@
                 </select>
               </div>
 
+              <!-- Viewport Mode -->
+              <div class="menu-pref-row">
+                <label for="canvas-mode-select" id="lbl-canvas-mode">Enquadramento:</label>
+                <select id="canvas-mode-select" class="menu-select">
+                  <option value="free" id="opt-mode-free" selected>Livre 1:1 (Padrão)</option>
+                  <option value="autofit" id="opt-mode-autofit">Auto-ajustar (Fit)</option>
+                </select>
+              </div>
+
               <!-- Grid Color Customization -->
               <div class="menu-pref-col">
                 <div class="menu-pref-row" style="margin-bottom: 6px;">
@@ -219,6 +228,9 @@
             <span class="tool-icon">⚬</span>
             <span class="tool-label" id="tool-lbl-attribute">Atributo</span>
           </button>
+        </div>
+        <div class="toolbox-footer">
+          <button id="toolbox-version-badge" class="toolbox-version-btn" title="Sobre o Neko Model">v1.5.0</button>
         </div>
       </section>
 
@@ -382,7 +394,7 @@
         <div class="modal-body about-modal-body">
           <div class="about-hero">
             <div class="about-ascii">(=^･ω･^=)</div>
-            <div class="about-version" id="about-version-tag">Versão 1.2.0</div>
+            <div class="about-version" id="about-version-tag">Versão 1.5.0</div>
             <p class="about-desc" id="about-desc-text">Editor visual e compilador declarativo de diagramas Entidade-Relacionamento baseado no modelo clássico de Peter Chen (1976).</p>
           </div>
           <div class="about-features">
