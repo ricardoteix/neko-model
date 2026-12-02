@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <script type="module" crossorigin src="./assets/index-BGAzl_jE.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-B0lF54cW.css">
+  <script type="module" crossorigin src="./assets/index-CSHtp-XK.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BcBSpqAb.css">
 </head>
 <body>
   <div class="app-container">
@@ -164,8 +164,10 @@
           <h1>Neko Model <span class="badge">Playground</span></h1>
         </div>
 
-        <div class="file-status-indicator" id="file-status-indicator" title="Arquivo em edição">
-          <span class="file-name-tag" id="header-file-name">diagrama.nkm</span>
+        <div class="file-status-indicator" id="file-status-indicator" title="Clique para renomear o modelo">
+          <span class="file-edit-icon" aria-hidden="true">✏️</span>
+          <input type="text" class="file-name-input" id="header-file-name" value="diagrama" aria-label="Nome do modelo" spellcheck="false" autocomplete="off" />
+          <span class="file-ext-tag">.nkm</span>
         </div>
 
         <span class="mode-badge mode-conceptual" id="diagram-mode-badge" title="Modo do diagrama atual">

@@ -67,7 +67,8 @@ node --input-type=module -e '
 ```
 
 Available exports in `lib/neko-model.mjs`:
-- `render(dsl, options?)` -> SVG string (auto-detects `chenER` vs `logicalER`; accepts `{ theme?, lang?: "pt-br" | "en", notation? }`)
+- `render(dsl, options?)` -> SVG string (auto-detects `chenER` vs `logicalER`; accepts `{ title?, theme?, lang?: "pt-br" | "en", notation? }`)
+- `slugifyDiagramTitle(title, fallback?)` -> portable ASCII filename slug (e.g. `"Sistema de Gestão"` -> `"sistema-de-gestao"`)
 - `detectDiagramKind(dsl)` -> `"conceptual" | "logical"`
 - `parseDSL(dsl)` / `stringifyAST(ast)`
 - `convertConceptualNotation(ast, "heuser" | "chen")` / `summarizeConceptualConversion(ast, target)` -> converts between Carlos Alberto Heuser (brModelo) and Peter Chen (Elmasri)
@@ -85,6 +86,7 @@ Available exports in `lib/neko-model.mjs`:
 ### Conceptual Model (`chenER`)
 Supports English and Portuguese (`tema`, `notacao`, `layout_atributos`, `entidade`, `entidade_fraca`, `relacionamento`, `relacionamento_identificador`, `especializacao`, `chave`, `chave_parcial`, `multivalorado`, `derivado`, `composto(...)`, `nota`).
 
+- **Diagram Title**: Root-level `title "My Model"` (PT-BR aliases: `titulo`, `título`, `nome`, `name`) works in both `chenER` and `logicalER`/`modeloLogico` — draws a centered title above the exported SVG/PNG and automatically derives default export filenames (`<slug>.nkm/.svg/.png`, `<slug>-<dialect>.sql`).
 - **Schools (non-hybrid)**:
   - `notation heuser` (recommended default; aliases `minmax` and `brmodelo`): Carlos Alberto Heuser / brModelo school — circle/lollipop attributes (`○`/`●`/`◐`/`(1,n)`), single-border weak entities with identifying marker, single-line `--` look-across `(min, max)` connections, and specialization triangle `(t, e)`/`(p, c)` (PT-BR) or `(t, d)`/`(p, o)` (EN).
   - `notation chen`: Peter Chen / Elmasri & Navathe school — ellipse attributes, double-border weak entities & identifying relationships, `1`/`N`/`M` with `--` partial and `==` total double lines, and specialization circle `d`/`o` with `⊂` subset arcs.
