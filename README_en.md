@@ -89,6 +89,7 @@ Conceptual diagrams start with the `chenER` header and accept line comments usin
 
 | Concept | English (EN) | Portuguese (PT-BR) |
 | :--- | :--- | :--- |
+| Model title / name | `title "..."` / `name "..."` | `titulo "..."` / `nome "..."` |
 | Theme config | `theme` | `tema` |
 | Conceptual school / notation | `notation` (`heuser` \| `chen`; aliases: `minmax`, `brmodelo`) | `notacao` (`heuser` \| `chen`; aliases: `minmax`, `brmodelo`) |
 | Attribute layout | `attribute_layout` | `layout_atributos` |

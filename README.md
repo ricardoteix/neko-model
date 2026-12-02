@@ -89,6 +89,7 @@ Os diagramas conceituais iniciam com o cabeçalho `chenER` e aceitam comentário
 
 | Conceito | Português (PT-BR) | Inglês (EN) |
 | :--- | :--- | :--- |
+| Título / Nome do modelo | `titulo "..."` / `nome "..."` | `title "..."` / `name "..."` |
 | Configuração de tema | `tema` | `theme` |
 | Notação / Escola conceitual | `notacao` (`heuser` \| `chen`; aliases: `minmax`, `brmodelo`) | `notation` (`heuser` \| `chen`; aliases: `minmax`, `brmodelo`) |
 | Layout de atributos | `layout_atributos` | `attribute_layout` |
