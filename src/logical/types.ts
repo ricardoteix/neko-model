@@ -39,6 +39,7 @@ export interface LogicalRelation {
 }
 
 export interface LogicalConfig {
+  title?: string;
   theme?: "default" | "dark" | "forest" | "neutral";
   notation?: LogicalNotation;
   dialect?: SqlDialect;
@@ -118,6 +119,7 @@ export interface PositionedLogicalGraph {
 }
 
 export interface LogicalRenderOptions {
+  title?: string;
   theme?: "default" | "dark" | "forest" | "neutral";
   notation?: LogicalNotation;
   interactive?: boolean;

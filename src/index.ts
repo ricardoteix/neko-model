@@ -25,6 +25,21 @@ export function detectDiagramKind(code: string): DiagramKind {
 }
 
 /**
+ * Converts a human-readable diagram title (e.g. "Sistema de Gestão — Clínica")
+ * into a clean, portable ASCII filename slug ("sistema-de-gestao-clinica").
+ */
+export function slugifyDiagramTitle(title?: string | null, fallback = "diagrama"): string {
+  if (!title || !title.trim()) return fallback;
+  const slug = title
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug || fallback;
+}
+
+/**
  * Parses, lays out, and renders a Chen ER or Logical ER diagram DSL string into an SVG string.
  * @param code The diagram DSL string (`chenER` or `logicalER` / `modeloLogico`).
  * @param options Combined options for layout and rendering overrides.
@@ -40,6 +55,7 @@ export function render(
     const ast = parseLogicalDSL(code);
     const graph = layoutLogicalDiagram(ast);
     const renderOpt: LogicalRenderOptions = {
+      title: options?.title ?? ast.config.title,
       theme: options?.theme || ast.config.theme || "default",
       notation: options?.notation || ast.config.notation || "both",
       interactive: options?.interactive
@@ -56,6 +72,7 @@ export function render(
   };
 
   const renderOpt: RenderOptions = {
+    title: options?.title ?? ast.config.title,
     theme: ast.config.theme || options?.theme || "default",
     conceptualNotation: ast.config.notation || options?.conceptualNotation,
     lang: options?.lang,

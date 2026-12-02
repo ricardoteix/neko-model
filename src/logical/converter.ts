@@ -870,6 +870,7 @@ export function convertConceptualToLogical(
   const ast: LogicalAST = {
     kind: "logical",
     config: {
+      ...(chenAst.config.title ? { title: chenAst.config.title } : {}),
       theme: chenAst.config.theme || "default",
       notation
     },

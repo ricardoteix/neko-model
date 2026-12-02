@@ -487,6 +487,38 @@ export class Parser {
         ast.notes = ast.notes || [];
         ast.notes.push(noteObj);
       } else if (tok.type === "IDENTIFIER" || tok.type === "STRING") {
+        // Contextual root-level diagram title directive: title/titulo/título/name/nome "Model Name"
+        const nextTok = this.tokens[this.currentIdx + 1];
+        const lowerIdent = tok.type === "IDENTIFIER" ? tok.value.toLowerCase() : "";
+        if (
+          (lowerIdent === "title" ||
+            lowerIdent === "titulo" ||
+            lowerIdent === "título" ||
+            lowerIdent === "name" ||
+            lowerIdent === "nome") &&
+          nextTok &&
+          nextTok.line === tok.line &&
+          (nextTok.type === "STRING" || nextTok.type === "IDENTIFIER")
+        ) {
+          this.advance(); // consume title/titulo/name/nome
+          if (nextTok.type === "STRING") {
+            const parsedTitle = this.advance().value.trim();
+            if (parsedTitle) ast.config.title = parsedTitle;
+          } else {
+            const parts: string[] = [];
+            while (
+              this.peek().type !== "EOF" &&
+              this.peek().line === tok.line &&
+              (this.peek().type === "IDENTIFIER" || this.peek().type === "NUMBER")
+            ) {
+              parts.push(this.advance().value);
+            }
+            const parsedTitle = parts.join(" ").trim();
+            if (parsedTitle) ast.config.title = parsedTitle;
+          }
+          continue;
+        }
+
         // Connection statement: Source ID LinkOperator Target ID
         const fromTok = this.advance();
         const linkTok = this.peek();

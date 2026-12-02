@@ -243,7 +243,21 @@ export function parseLogicalDSL(input: string): LogicalAST {
       );
     }
 
-    // 2. Config directives
+    // 2. Config directives (including bilingual diagram title)
+    const titleMatch = cleaned.match(/^(title|titulo|título|name|nome)\s+(.+)$/i);
+    if (
+      titleMatch &&
+      !/^\s*(--|\.\.|\|\||\|o|o\||\}\||\|\{|\}o|o\{)/.test(titleMatch[2]) &&
+      !titleMatch[2].includes("--") &&
+      !titleMatch[2].includes("..")
+    ) {
+      const rawTitle = unquote(titleMatch[2].trim()).trim();
+      if (rawTitle) {
+        config.title = rawTitle;
+      }
+      continue;
+    }
+
     const configMatch = cleaned.match(/^(theme|tema|notation|notacao|notação|dialect|dialeto)\s+([a-zA-Z0-9_-]+)$/i);
     if (configMatch) {
       const key = configMatch[1].toLowerCase();

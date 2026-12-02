@@ -163,8 +163,10 @@
           <h1>Neko Model <span class="badge">Playground</span></h1>
         </div>
 
-        <div class="file-status-indicator" id="file-status-indicator" title="Arquivo em edição">
-          <span class="file-name-tag" id="header-file-name">diagrama.nkm</span>
+        <div class="file-status-indicator" id="file-status-indicator" title="Clique para renomear o modelo">
+          <span class="file-edit-icon" aria-hidden="true">✏️</span>
+          <input type="text" class="file-name-input" id="header-file-name" value="diagrama" aria-label="Nome do modelo" spellcheck="false" autocomplete="off" />
+          <span class="file-ext-tag">.nkm</span>
         </div>
 
         <span class="mode-badge mode-conceptual" id="diagram-mode-badge" title="Modo do diagrama atual">

@@ -70,6 +70,10 @@ export function stringifyLogicalAST(ast: LogicalAST): string {
   const lines: string[] = [];
   lines.push("logicalER");
 
+  if (ast.config.title && ast.config.title.trim()) {
+    const escapedTitle = ast.config.title.trim().replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    lines.push(`title "${escapedTitle}"`);
+  }
   if (ast.config.theme && ast.config.theme !== "default") {
     lines.push(`theme ${ast.config.theme}`);
   }

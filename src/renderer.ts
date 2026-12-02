@@ -285,6 +285,21 @@ const BASE_STYLES = `
     stroke: #f59e0b !important;
     stroke-width: 2.5px !important;
   }
+  .diagram-title-text {
+    fill: var(--chen-entity-text);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+    text-anchor: middle;
+    dominant-baseline: middle;
+    user-select: none;
+  }
+  .diagram-title-underline {
+    stroke: var(--chen-entity-stroke);
+    stroke-width: 2px;
+    stroke-linecap: round;
+    opacity: 0.45;
+  }
 
   /* Interactive Mode Styles */
   .node-group.interactive {
@@ -340,16 +355,33 @@ function getTextStyleOverride(override: StyleOverride | null): string {
   return "";
 }
 
+function escapeXmlText(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
 export function renderSVG(graph: PositionedGraph, options: RenderOptions = {}): string {
   const themeName = options.theme || "default";
   const themeCSS = THEMES[themeName] || THEMES.default;
   const school: CanonicalConceptualNotation = normalizeConceptualNotation(options.conceptualNotation);
   const lang: "pt-br" | "en" = options.lang || "pt-br";
+  const cleanTitle = options.interactive ? "" : (options.title?.trim() || "");
 
-  const minX = graph.minX ?? 0;
-  const minY = graph.minY ?? 0;
+  const baseMinX = graph.minX ?? 0;
+  const baseMinY = graph.minY ?? 0;
+  const titleBand = cleanTitle ? 52 : 0;
+  const approxTitleW = cleanTitle ? cleanTitle.length * 10.5 + 80 : 0;
+  const effWidth = Math.max(graph.width, approxTitleW);
+  const effMinX = effWidth > graph.width ? baseMinX - (effWidth - graph.width) / 2 : baseMinX;
+  const effMinY = baseMinY - titleBand;
+  const effHeight = graph.height + titleBand;
+
   const interactiveClass = options.interactive ? " interactive" : "";
-  let output = `<svg class="chen-er-diagram${interactiveClass}" data-notation="${school}" xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${graph.width} ${graph.height}" width="100%" height="100%">\n`;
+  let output = `<svg class="chen-er-diagram${interactiveClass}" data-notation="${school}" xmlns="http://www.w3.org/2000/svg" viewBox="${effMinX} ${effMinY} ${effWidth} ${effHeight}" width="100%" height="100%">\n`;
   
   // Inject stylesheets
   output += `  <style>\n${themeCSS}\n${BASE_STYLES}\n  </style>\n\n`;
@@ -360,6 +392,17 @@ export function renderSVG(graph: PositionedGraph, options: RenderOptions = {}): 
   output += `      <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--chen-line)" />\n`;
   output += `    </marker>\n`;
   output += `  </defs>\n\n`;
+
+  // Render optional diagram title centered cleanly above diagram shapes
+  if (cleanTitle) {
+    const cx = effMinX + effWidth / 2;
+    const ty = effMinY + 26;
+    const lineHalf = Math.min(Math.max(cleanTitle.length * 4.8, 36), 160);
+    output += `  <g class="diagram-title-group" data-role="diagram-title">\n`;
+    output += `    <text x="${cx}" y="${ty}" class="diagram-title-text">${escapeXmlText(cleanTitle)}</text>\n`;
+    output += `    <line x1="${cx - lineHalf}" y1="${ty + 14}" x2="${cx + lineHalf}" y2="${ty + 14}" class="diagram-title-underline" />\n`;
+    output += `  </g>\n\n`;
+  }
 
   // Draw connection edges first so they lay behind node boxes
   for (const edge of graph.edges) {

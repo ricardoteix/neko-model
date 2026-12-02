@@ -10,6 +10,7 @@ import {
   renderLogicalRelationInner,
   convertConceptualToLogical,
   convertConceptualNotation,
+  slugifyDiagramTitle,
   normalizeConceptualNotation,
   isHeuserNotation,
   parseMinMaxCardinality,
@@ -130,6 +131,95 @@ document.addEventListener("DOMContentLoaded", () => {
   const notationModalConfirm = document.getElementById("notation-modal-confirm") as HTMLButtonElement | null;
   let pendingNotationTarget: CanonicalConceptualNotation | null = null;
   let latestConceptualDiagnostics: ConceptualDiagnostic[] = [];
+  const headerFileNameInput = document.getElementById("header-file-name") as HTMLInputElement | null;
+  const fileStatusIndicator = document.getElementById("file-status-indicator") as HTMLDivElement | null;
+  let importedFileBaseName: string | null = null;
+
+  function getDefaultModelBaseName(): string {
+    if (diagramKind === "logical") {
+      return getLanguage() === "pt-br" ? "modelo-logico" : "logical-model";
+    }
+    return getLanguage() === "pt-br" ? "diagrama" : "diagram";
+  }
+
+  function getActiveDiagramTitle(): string {
+    return (parsedAST?.config?.title || "").trim();
+  }
+
+  function getActiveExportSlug(): string {
+    const title = getActiveDiagramTitle();
+    const fallback = getDefaultModelBaseName();
+    return slugifyDiagramTitle(title || importedFileBaseName, fallback);
+  }
+
+  function resizeHeaderTitleInput() {
+    if (!headerFileNameInput) return;
+    const len = Math.max(8, Math.min(28, (headerFileNameInput.value || "").length + 2));
+    headerFileNameInput.style.width = `${len}ch`;
+  }
+
+  function syncModelNameUI() {
+    const title = getActiveDiagramTitle();
+    const displayBase = title || importedFileBaseName || getDefaultModelBaseName();
+    const slugFile = `${getActiveExportSlug()}.nkm`;
+
+    if (headerFileNameInput && document.activeElement !== headerFileNameInput) {
+      headerFileNameInput.value = displayBase;
+      resizeHeaderTitleInput();
+    }
+    if (fileStatusIndicator) {
+      const hint = (getTranslation().inspector as any)?.headerRenameTitle || "Clique para renomear o modelo";
+      fileStatusIndicator.title = `${hint} (${slugFile})`;
+    }
+    const editorFileName = document.getElementById("editor-file-name");
+    if (editorFileName) {
+      editorFileName.textContent = slugFile;
+    }
+    document.title = title ? `${title} — Neko Model` : "Neko Model — Playground";
+  }
+
+  function applyModelTitle(rawName: string, skipInspectorUpdate = false) {
+    if (!parsedAST) return;
+    const cleaned = rawName.trim().replace(/\.nkm$/i, "").trim();
+    const defaultBase = getDefaultModelBaseName();
+    const currentTitle = getActiveDiagramTitle();
+    const nextTitle = cleaned && cleaned !== defaultBase ? cleaned : "";
+
+    if (nextTitle === currentTitle && !importedFileBaseName) {
+      syncModelNameUI();
+      return;
+    }
+
+    recordState();
+    importedFileBaseName = null;
+    if (!parsedAST.config) parsedAST.config = {};
+    if (nextTitle) {
+      parsedAST.config.title = nextTitle;
+    } else {
+      delete parsedAST.config.title;
+    }
+    serializeAndSync(skipInspectorUpdate);
+  }
+
+  if (headerFileNameInput) {
+    headerFileNameInput.addEventListener("input", () => {
+      resizeHeaderTitleInput();
+    });
+    headerFileNameInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        headerFileNameInput.blur();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        headerFileNameInput.value = getActiveDiagramTitle() || importedFileBaseName || getDefaultModelBaseName();
+        resizeHeaderTitleInput();
+        headerFileNameInput.blur();
+      }
+    });
+    headerFileNameInput.addEventListener("blur", () => {
+      applyModelTitle(headerFileNameInput.value, false);
+    });
+  }
   const sqlDialectSelect = document.getElementById("sql-dialect-select") as HTMLSelectElement;
   const sqlOnDeleteSelect = document.getElementById("sql-ondelete-select") as HTMLSelectElement;
   const sqlChkIfNotExists = document.getElementById("sql-chk-ifnotexists") as HTMLInputElement;
@@ -653,6 +743,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
       // Run semantic conceptual school linter & highlight offending edges
       updateConceptualLinterUI();
+
+      // Keep header model name, editor filename badge, and tab title synced with AST
+      syncModelNameUI();
 
       if (!skipInspectorUpdate) {
         renderInspector();
@@ -2450,8 +2543,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // Editor
     const editorTitle = document.getElementById("editor-title");
     if (editorTitle) editorTitle.textContent = t.editor.title;
-    const editorFileName = document.getElementById("editor-file-name");
-    if (editorFileName) editorFileName.textContent = t.editor.fileName;
+    syncModelNameUI();
 
     // Visualizer actions
     const visualizerTitle = document.getElementById("visualizer-title");
@@ -2597,6 +2689,8 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>
       `;
 
+    const currentModelTitle = getActiveDiagramTitle();
+
     inspectorContent.innerHTML = `
       <div class="canvas-inspector-header">
         <div class="canvas-inspector-title-row">
@@ -2604,6 +2698,12 @@ document.addEventListener("DOMContentLoaded", () => {
           <span class="dialect-pill">${modeBadgeText}</span>
         </div>
         <div class="canvas-summary-stats">${statsHtml}</div>
+      </div>
+
+      <div class="inspector-group">
+        <label for="canvas-model-name-input">${escapeHtml(t.canvasModelNameLabel || "Nome do Modelo")}</label>
+        <input type="text" id="canvas-model-name-input" value="${escapeAttr(currentModelTitle)}" placeholder="${escapeAttr(t.canvasModelNamePlaceholder || "ex: Sistema de Biblioteca")}" />
+        <p class="inspector-hint">${escapeHtml(t.canvasModelNameHint || "Salvo no código (title), desenhado na imagem e usado nos arquivos baixados.")}</p>
       </div>
 
       ${modeSpecificHtml}
@@ -2664,6 +2764,30 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
 
     // Bind Canvas Inspector controls
+    const canvasModelNameInput = document.getElementById("canvas-model-name-input") as HTMLInputElement | null;
+    if (canvasModelNameInput) {
+      let modelTitleRecorded = false;
+      canvasModelNameInput.addEventListener("input", () => {
+        if (!parsedAST) return;
+        if (!modelTitleRecorded) {
+          recordState();
+          modelTitleRecorded = true;
+        }
+        importedFileBaseName = null;
+        if (!parsedAST.config) parsedAST.config = {};
+        const cleaned = canvasModelNameInput.value.trim();
+        if (cleaned) {
+          parsedAST.config.title = cleaned;
+        } else {
+          delete parsedAST.config.title;
+        }
+        serializeAndSync(true);
+      });
+      canvasModelNameInput.addEventListener("blur", () => {
+        modelTitleRecorded = false;
+      });
+    }
+
     (document.getElementById("canvas-sql-dialect-select") as HTMLSelectElement | null)?.addEventListener("change", (e) => {
       setSqlDialect((e.target as HTMLSelectElement).value as SqlDialect, true);
     });
@@ -4045,16 +4169,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const content = e.target?.result;
       if (typeof content === "string") {
         recordState();
+        importedFileBaseName = file.name.replace(/\.[^.]+$/, "") || null;
         editor.value = content;
         compileDiagram();
-        const editorFileName = document.getElementById("editor-file-name");
-        if (editorFileName) {
-          editorFileName.textContent = file.name;
-        }
-        const headerFileName = document.getElementById("header-file-name");
-        if (headerFileName) {
-          headerFileName.textContent = file.name;
-        }
       }
     };
     reader.onerror = () => {
@@ -4102,7 +4219,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const link = document.createElement("a");
       link.href = url;
-      link.download = "model.nkm";
+      link.download = `${getActiveExportSlug()}.nkm`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -4135,9 +4252,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const code = editor.value;
       const theme = themeSelect.value as any;
       const attribute_layout = spacingSelect.value as any;
-      const { svg, kind } = renderDiagramSvg(code, { theme, attribute_layout, notation: logicalNotation, lang: getLanguage() as "pt-br" | "en" });
+      const { svg } = renderDiagramSvg(code, { theme, attribute_layout, notation: logicalNotation, lang: getLanguage() as "pt-br" | "en" });
       const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
-      triggerBlobDownload(blob, kind === "logical" ? "logical-er-diagram.svg" : "chen-er-diagram.svg");
+      triggerBlobDownload(blob, `${getActiveExportSlug()}.svg`);
     } catch (err: any) {
       alert("Failed to export SVG: " + err.message);
     }
@@ -4150,9 +4267,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const code = editor.value;
       const theme = themeSelect.value as any;
       const attribute_layout = spacingSelect.value as any;
-      const { svg, kind, effectiveTheme } = renderDiagramSvg(code, { theme, attribute_layout, notation: logicalNotation, lang: getLanguage() as "pt-br" | "en" });
+      const { svg, effectiveTheme } = renderDiagramSvg(code, { theme, attribute_layout, notation: logicalNotation, lang: getLanguage() as "pt-br" | "en" });
       const png = await svgToPngResult(svg, effectiveTheme, 2);
-      triggerBlobDownload(png.blob, kind === "logical" ? "logical-er-diagram.png" : "chen-er-diagram.png");
+      triggerBlobDownload(png.blob, `${getActiveExportSlug()}.png`);
     } catch (err: any) {
       alert("Failed to export PNG: " + err.message);
     }
@@ -4165,7 +4282,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const url = buildConvertUrl(baseUrl, editor.value, {
       output,
       theme: themeSelect.value as ConvertTheme,
-      notation: diagramKind === "logical" ? logicalNotation : undefined
+      notation: diagramKind === "logical" ? logicalNotation : undefined,
+      filename: getActiveExportSlug()
     });
     navigator.clipboard.writeText(url).then(() => {
       const lblExportImg = document.getElementById("lbl-export-img");
@@ -4374,12 +4492,7 @@ document.addEventListener("DOMContentLoaded", () => {
     panY = 0;
     editor.value = stringifyLogicalAST(result.ast);
     compileDiagram();
-
-    const fileName = getLanguage() === "pt-br" ? "modelo-logico.nkm" : "logical-model.nkm";
-    const editorFileName = document.getElementById("editor-file-name");
-    if (editorFileName) editorFileName.textContent = fileName;
-    const headerFileName = document.getElementById("header-file-name");
-    if (headerFileName) headerFileName.textContent = fileName;
+    syncModelNameUI();
 
     closeConvertModal();
   });
@@ -4729,7 +4842,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `schema-${dialect}.sql`;
+    link.download = `${getActiveExportSlug()}-${dialect}.sql`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -4927,12 +5040,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const doReset = () => {
       recordState();
+      importedFileBaseName = null;
       editor.value = minimalHeader;
       compileDiagram();
-      const editorFileName = document.getElementById("editor-file-name");
-      if (editorFileName) editorFileName.textContent = "diagrama.nkm";
-      const headerFileName = document.getElementById("header-file-name");
-      if (headerFileName) headerFileName.textContent = "diagrama.nkm";
+      syncModelNameUI();
     };
 
     if (isEmptyOrMinimal || skipConfirm) {
@@ -4957,12 +5068,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const doReset = () => {
       recordState();
+      importedFileBaseName = null;
       editor.value = minimalLogical;
       compileDiagram();
-      const editorFileName = document.getElementById("editor-file-name");
-      if (editorFileName) editorFileName.textContent = "modelo-logico.nkm";
-      const headerFileName = document.getElementById("header-file-name");
-      if (headerFileName) headerFileName.textContent = "modelo-logico.nkm";
+      syncModelNameUI();
     };
 
     if (isEmptyOrMinimal || skipConfirm) {

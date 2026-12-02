@@ -60,6 +60,7 @@ export type ConceptualNotation = "chen" | "heuser" | "minmax";
 export type CanonicalConceptualNotation = "chen" | "heuser";
 
 export interface DiagramConfig {
+  title?: string;
   theme?: "default" | "dark" | "forest" | "neutral";
   layout?: "default" | "force";
   attribute_layout?: "default" | "zigzag" | "classic" | "manual";
@@ -132,6 +133,7 @@ export interface LayoutOptions {
 }
 
 export interface RenderOptions {
+  title?: string;
   theme?: "default" | "dark" | "forest" | "neutral";
   conceptualNotation?: ConceptualNotation;
   lang?: "pt-br" | "en";

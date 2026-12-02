@@ -81,7 +81,12 @@ export function stringifyAST(ast: ChenAST): string {
 
   // 1. Configs
   if (ast.config) {
+    if (ast.config.title && String(ast.config.title).trim()) {
+      const escapedTitle = String(ast.config.title).trim().replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      lines.push(`title "${escapedTitle}"`);
+    }
     for (const [key, value] of Object.entries(ast.config)) {
+      if (key === "title") continue;
       if (value) {
         if (key === "notation") {
           const norm = String(value).toLowerCase();

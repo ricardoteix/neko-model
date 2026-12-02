@@ -54,7 +54,13 @@ export const nekoLanguage = StreamLanguage.define({
   },
   token(stream, state) {
     // 1. Whitespace
+    const atLineStart = stream.sol();
     if (stream.eatSpace()) return null;
+
+    // 1b. Root-level diagram title directive (only at column 0 so attributes named `nome`/`titulo` are unaffected)
+    if (atLineStart && stream.match(/^(?:title|titulo|título|name|nome)(?=\s+(?!--|\.\.|==))/i)) {
+      return "heading";
+    }
 
     // 2. Comments: #, //, or %%
     if (stream.match(/^#.*/) || stream.match(/^\/\/.*/) || stream.match(/^%%.*/)) {

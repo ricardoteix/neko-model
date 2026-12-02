@@ -12,6 +12,12 @@ import {
   svgToPngResult,
   triggerBlobDownload
 } from "./exporter";
+import {
+  detectDiagramKind,
+  parseDSL,
+  parseLogicalDSL,
+  slugifyDiagramTitle
+} from "../src/index";
 import { getTranslation } from "./i18n";
 
 export interface NekoConvertGlobalResult {
@@ -227,13 +233,30 @@ export async function runConvertRoute(
     activeDecodedDsl = dsl;
     if (els.btnOpenEditorLabel) els.btnOpenEditorLabel.textContent = s.btnOpenEditor;
 
+    // Derive default filename from diagram's inline title when `?filename=` wasn't customized
+    let resolvedBaseFilename = req.filename;
+    if (resolvedBaseFilename === "neko-diagram") {
+      try {
+        const dKind = detectDiagramKind(dsl);
+        const parsedTitle =
+          dKind === "logical"
+            ? parseLogicalDSL(dsl).config.title
+            : parseDSL(dsl).config.title;
+        if (parsedTitle && parsedTitle.trim()) {
+          resolvedBaseFilename = slugifyDiagramTitle(parsedTitle, "neko-diagram");
+        }
+      } catch {
+        // Keep fallback filename on parse errors
+      }
+    }
+
     if (req.output === "sql") {
       const { sql, dialect: effectiveDialect } = generateDiagramSql(
         dsl,
         req.dialectExplicit ? req.dialect : undefined
       );
       const mime = "text/sql";
-      const fullFilename = `${req.filename}.sql`;
+      const fullFilename = `${resolvedBaseFilename}-${effectiveDialect}.sql`;
       const blob = new Blob([sql], { type: "text/sql;charset=utf-8" });
       const base64 = stringToBase64Utf8(sql);
 
@@ -275,7 +298,7 @@ export async function runConvertRoute(
 
     if (req.output === "svg") {
       const mime = "image/svg+xml";
-      const fullFilename = `${req.filename}.svg`;
+      const fullFilename = `${resolvedBaseFilename}.svg`;
       const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
       const base64 = stringToBase64Utf8(svg);
 
@@ -313,7 +336,7 @@ export async function runConvertRoute(
     // PNG output
     const png = await svgToPngResult(svg, effectiveTheme, req.scale);
     const mime = "image/png";
-    const fullFilename = `${req.filename}.png`;
+    const fullFilename = `${resolvedBaseFilename}.png`;
 
     activeDownloadBlob = png.blob;
     activeDownloadFilename = fullFilename;

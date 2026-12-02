@@ -231,6 +231,21 @@ const LOGICAL_BASE_STYLES = `
     stroke: var(--logical-line);
     stroke-width: 1.8px;
   }
+  .diagram-title-text {
+    fill: var(--logical-header-text);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+    text-anchor: middle;
+    dominant-baseline: middle;
+    user-select: none;
+  }
+  .diagram-title-underline {
+    stroke: var(--logical-table-stroke);
+    stroke-width: 2px;
+    stroke-linecap: round;
+    opacity: 0.45;
+  }
   .logical-card-label {
     fill: var(--logical-line-text);
     font-family: 'JetBrains Mono', 'Fira Code', monospace;
@@ -566,9 +581,27 @@ export function renderLogicalSVG(
   const notation: LogicalNotation = options.notation || "both";
   const interactive = Boolean(options.interactive);
   const interactiveClass = interactive ? " interactive" : "";
+  const cleanTitle = interactive ? "" : (options.title?.trim() || "");
 
-  let output = `<svg class="logical-er-diagram${interactiveClass}" xmlns="http://www.w3.org/2000/svg" viewBox="${graph.minX} ${graph.minY} ${graph.width} ${graph.height}" width="100%" height="100%">\n`;
+  const titleBand = cleanTitle ? 52 : 0;
+  const approxTitleW = cleanTitle ? cleanTitle.length * 10.5 + 80 : 0;
+  const effWidth = Math.max(graph.width, approxTitleW);
+  const effMinX = effWidth > graph.width ? graph.minX - (effWidth - graph.width) / 2 : graph.minX;
+  const effMinY = graph.minY - titleBand;
+  const effHeight = graph.height + titleBand;
+
+  let output = `<svg class="logical-er-diagram${interactiveClass}" xmlns="http://www.w3.org/2000/svg" viewBox="${effMinX} ${effMinY} ${effWidth} ${effHeight}" width="100%" height="100%">\n`;
   output += `  <style>\n${themeCSS}\n${LOGICAL_BASE_STYLES}\n  </style>\n\n`;
+
+  if (cleanTitle) {
+    const cx = effMinX + effWidth / 2;
+    const ty = effMinY + 26;
+    const lineHalf = Math.min(Math.max(cleanTitle.length * 4.8, 36), 160);
+    output += `  <g class="diagram-title-group" data-role="diagram-title">\n`;
+    output += `    <text x="${cx}" y="${ty}" class="diagram-title-text">${escapeXml(cleanTitle)}</text>\n`;
+    output += `    <line x1="${cx - lineHalf}" y1="${ty + 14}" x2="${cx + lineHalf}" y2="${ty + 14}" class="diagram-title-underline" />\n`;
+    output += `  </g>\n\n`;
+  }
 
   // Draw relations behind tables
   for (const rel of graph.relations) {
