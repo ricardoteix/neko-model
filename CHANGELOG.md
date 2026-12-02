@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v1.12.0] - 2026-12-02
+
+### Features
+
+- add editable diagram title, export header, and slugged filenames (`d0c2536`)
+
 ## [v1.11.0] - 2026-12-01
 
 ### Features
