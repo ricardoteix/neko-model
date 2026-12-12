@@ -2119,6 +2119,57 @@ body.dark .btn-convert-logical:hover {
   background: rgba(239, 68, 68, 0.1);
 }
 
+/* View Inspector */
+.logical-col-bottom.view-col-bottom {
+  justify-content: flex-end;
+}
+
+.view-import-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+
+.view-import-panel.hidden {
+  display: none;
+}
+
+.inspector-group .btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.view-import-source {
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.view-import-name,
+.view-import-type {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.view-import-type {
+  margin-left: auto;
+  color: var(--color-muted);
+}
+
+.view-import-item.is-disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.inspector-group textarea.view-query-input {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
 .logical-style-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

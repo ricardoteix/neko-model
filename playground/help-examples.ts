@@ -1042,5 +1042,87 @@ table Product [pos: 900, 220] {
 Order ||--|{ OrderItem : "contains"
 Product ||--o{ OrderItem : "referenced by"`
     }
+  },
+  {
+    id: "logical-views",
+    category: "logical",
+    badge: {
+      "pt-br": "Lógico View",
+      en: "Logical View"
+    },
+    title: {
+      "pt-br": "Views: consulta derivada e View materializada",
+      en: "Views: derived query and materialized view"
+    },
+    concept: {
+      "pt-br": "Uma tabela armazena dados; uma View é uma consulta SELECT com nome, que lê de tabelas ou de outras Views. Por isso ela não tem PK nem FK. A View materializada (PostgreSQL) grava o resultado em disco.",
+      en: "A table stores data; a view is a named SELECT query that reads from tables or other views, so it has no PK or FK. A materialized view (PostgreSQL) stores its result on disk."
+    },
+    notation: {
+      "pt-br": "Cartão de borda tracejada com selo VIEW ou MAT. VIEW. A seta ..> vai da origem para a View e não cria chave estrangeira.",
+      en: "Dashed card with a VIEW or MAT. VIEW badge. The ..> arrow goes from the source to the view and creates no foreign key."
+    },
+    code: {
+      "pt-br": `modeloLogico
+dialeto postgresql
+
+tabela Cliente [pos: 180, 160] {
+  id_cliente: int [pk, not null]
+  nome: varchar(100) [not null]
+}
+
+tabela Pedido [pos: 180, 400] {
+  id_pedido: int [pk, not null]
+  id_cliente: int [fk -> Cliente.id_cliente, not null]
+  valor_total: numeric(10,2)
+}
+
+visao vw_pedidos [pos: 580, 280] {
+  nome: varchar(100)
+  valor_total: numeric(10,2)
+}
+
+visao_materializada vw_total_cliente [pos: 960, 280] {
+  nome: varchar(100)
+  total_gasto: numeric(10,2)
+  as: "SELECT nome, SUM(valor_total) AS total_gasto FROM vw_pedidos GROUP BY nome"
+}
+
+Cliente ||..o{ Pedido : "realiza"
+
+Cliente ..> vw_pedidos
+Pedido ..> vw_pedidos
+vw_pedidos ..> vw_total_cliente`,
+      en: `logicalER
+dialect postgresql
+
+table Customer [pos: 180, 160] {
+  customer_id: int [pk, not null]
+  name: varchar(100) [not null]
+}
+
+table Purchase [pos: 180, 400] {
+  purchase_id: int [pk, not null]
+  customer_id: int [fk -> Customer.customer_id, not null]
+  total_amount: numeric(10,2)
+}
+
+view vw_purchases [pos: 580, 280] {
+  name: varchar(100)
+  total_amount: numeric(10,2)
+}
+
+materialized_view vw_customer_total [pos: 960, 280] {
+  name: varchar(100)
+  total_spent: numeric(10,2)
+  as: "SELECT name, SUM(total_amount) AS total_spent FROM vw_purchases GROUP BY name"
+}
+
+Customer ||..o{ Purchase : "places"
+
+Customer ..> vw_purchases
+Purchase ..> vw_purchases
+vw_purchases ..> vw_customer_total`
+    }
   }
 ];

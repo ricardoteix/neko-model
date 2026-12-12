@@ -1,4 +1,5 @@
-import { LogicalAST, LogicalColumn, LogicalTable, SqlDialect } from "./types";
+import { LogicalAST, LogicalColumn, LogicalTable, LogicalView, SqlDialect } from "./types";
+import { getViewSources, resolveViewColumn, toProjectedType } from "./view-columns";
 
 export type { SqlDialect };
 
@@ -393,46 +394,37 @@ function resolveTableForeignKeys(table: LogicalTable, ast: LogicalAST): GroupedF
   return grouped;
 }
 
-function topologicalSortTables(
-  tables: LogicalTable[],
-  fkMap: Map<string, GroupedFkConstraint[]>
-): LogicalTable[] {
-  const tableById = new Map<string, LogicalTable>();
+/** Orders items after their parents, keeping declaration order. Items in a cycle go last. */
+function topologicalSort<T extends { id: string }>(
+  items: T[],
+  getParentIds: (item: T) => string[]
+): T[] {
+  const itemById = new Map<string, T>();
   const inDegree = new Map<string, number>();
   const dependents = new Map<string, Set<string>>();
 
-  for (const t of tables) {
-    tableById.set(t.id, t);
-    inDegree.set(t.id, 0);
-    dependents.set(t.id, new Set());
+  for (const item of items) {
+    itemById.set(item.id, item);
+    inDegree.set(item.id, 0);
+    dependents.set(item.id, new Set());
   }
 
-  for (const t of tables) {
-    const fks = fkMap.get(t.id) || [];
-    const seenParents = new Set<string>();
-    for (const fk of fks) {
-      if (fk.refTable === t.id) continue; // ignore self-references
-      if (!tableById.has(fk.refTable) || seenParents.has(fk.refTable)) continue;
-      seenParents.add(fk.refTable);
-      dependents.get(fk.refTable)!.add(t.id);
-      inDegree.set(t.id, (inDegree.get(t.id) || 0) + 1);
+  for (const item of items) {
+    for (const parentId of new Set(getParentIds(item))) {
+      if (parentId === item.id || !itemById.has(parentId)) continue; // ignore self-references
+      dependents.get(parentId)!.add(item.id);
+      inDegree.set(item.id, (inDegree.get(item.id) || 0) + 1);
     }
   }
 
-  const queue: string[] = [];
-  for (const t of tables) {
-    if ((inDegree.get(t.id) || 0) === 0) {
-      queue.push(t.id);
-    }
-  }
-
-  const ordered: LogicalTable[] = [];
+  const queue = items.filter((item) => inDegree.get(item.id) === 0).map((item) => item.id);
+  const ordered: T[] = [];
   const visited = new Set<string>();
 
   while (queue.length > 0) {
     const id = queue.shift()!;
     visited.add(id);
-    ordered.push(tableById.get(id)!);
+    ordered.push(itemById.get(id)!);
 
     for (const childId of dependents.get(id) || []) {
       const nextDeg = (inDegree.get(childId) || 1) - 1;
@@ -443,18 +435,137 @@ function topologicalSortTables(
     }
   }
 
-  // Append any remaining tables involved in circular references
-  for (const t of tables) {
-    if (!visited.has(t.id)) {
-      ordered.push(t);
+  // Append any remaining items involved in circular references
+  return [...ordered, ...items.filter((item) => !visited.has(item.id))];
+}
+
+/** Finds the `ON` condition between two tables from a foreign key in either direction. */
+function findJoinCondition(
+  a: string,
+  b: string,
+  fkMap: Map<string, GroupedFkConstraint[]>,
+  dialect: SqlDialect
+): string | null {
+  for (const [child, parent] of [
+    [a, b],
+    [b, a]
+  ]) {
+    const fk = (fkMap.get(child) || []).find((f) => f.refTable === parent);
+    if (fk) {
+      return fk.localColumns
+        .map(
+          (col, i) =>
+            `${quoteIdent(child, dialect)}.${quoteIdent(col, dialect)} = ` +
+            `${quoteIdent(parent, dialect)}.${quoteIdent(fk.refColumns[i], dialect)}`
+        )
+        .join(" AND ");
     }
   }
+  return null;
+}
 
-  return ordered;
+/** Builds a runnable `SELECT` for a view without a query, from its columns and linked sources. */
+function synthesizeViewSelect(
+  view: LogicalView,
+  ast: LogicalAST,
+  fkMap: Map<string, GroupedFkConstraint[]>,
+  dialect: SqlDialect
+): { comments: string[]; select: string } {
+  const sources = getViewSources(ast, view.id);
+  const comments: string[] = [];
+
+  const projection = view.columns.map((col) => {
+    const alias = quoteIdent(col.name, dialect);
+    const match = resolveViewColumn(col.name, sources);
+    if (!match) {
+      // A bare NULL would turn the column into text in PostgreSQL
+      const value =
+        dialect === "postgresql"
+          ? `CAST(NULL AS ${mapSqlType(toProjectedType(col.dataType), dialect)})`
+          : "NULL";
+      return `${value} AS ${alias}`;
+    }
+    const ref = `${quoteIdent(match.sourceId, dialect)}.${quoteIdent(match.column, dialect)}`;
+    return match.column === col.name ? ref : `${ref} AS ${alias}`;
+  });
+
+  if (sources.length === 0) {
+    return { comments, select: `SELECT\n  ${projection.join(",\n  ") || "1 AS placeholder"}` };
+  }
+
+  const first = quoteIdent(sources[0].id, dialect);
+  const from = [`FROM ${first}`];
+  const joined = [sources[0].id];
+  const pending = sources.slice(1).map((s) => s.id);
+
+  while (pending.length > 0) {
+    let nextIdx = -1;
+    let condition: string | null = null;
+    for (let i = 0; i < pending.length && !condition; i++) {
+      for (const done of joined) {
+        condition = findJoinCondition(pending[i], done, fkMap, dialect);
+        if (condition) {
+          nextIdx = i;
+          break;
+        }
+      }
+    }
+    const [next] = pending.splice(Math.max(nextIdx, 0), 1);
+    if (condition) {
+      from.push(`JOIN ${quoteIdent(next, dialect)} ON ${condition}`);
+    } else {
+      comments.push(
+        `-- Review: no foreign key links ${next} to the other sources of ${view.id}; replace the CROSS JOIN with the right join condition.`
+      );
+      from.push(`CROSS JOIN ${quoteIdent(next, dialect)}`);
+    }
+    joined.push(next);
+  }
+
+  // With several sources, a bare * could repeat column names, which views reject
+  const columns = projection.join(",\n  ") || (sources.length > 1 ? `${first}.*` : "*");
+  return { comments, select: `SELECT\n  ${columns}\n${from.join("\n")}` };
+}
+
+function buildCreateView(
+  view: LogicalView,
+  ast: LogicalAST,
+  fkMap: Map<string, GroupedFkConstraint[]>,
+  dialect: SqlDialect,
+  includeIfNotExists: boolean
+): string[] {
+  const lines: string[] = [];
+  const nativeMaterialized = Boolean(view.materialized) && dialect === "postgresql";
+
+  if (view.materialized && !nativeMaterialized) {
+    const dialectName = dialect === "mysql" ? "MySQL" : "SQLite";
+    lines.push(`-- Note: ${dialectName} has no materialized views; ${view.id} is created as a regular view.`);
+  }
+
+  let select = (view.query || "").trim().replace(/[\s;]+$/, "");
+  if (!select) {
+    const synthesized = synthesizeViewSelect(view, ast, fkMap, dialect);
+    lines.push(...synthesized.comments);
+    select = synthesized.select;
+  }
+
+  const orReplace = includeIfNotExists ? "OR REPLACE " : "";
+  const ifNotExists = includeIfNotExists ? "IF NOT EXISTS " : "";
+  const create = nativeMaterialized
+    ? `CREATE MATERIALIZED VIEW ${ifNotExists}`
+    : dialect === "sqlite"
+      ? `CREATE VIEW ${ifNotExists}`
+      : `CREATE ${orReplace}VIEW `;
+  lines.push(`${create}${quoteIdent(view.id, dialect)} AS`);
+
+  // A trailing line comment in the user's query would swallow the semicolon
+  const lastLine = select.slice(select.lastIndexOf("\n") + 1);
+  lines.push(`${select}${/--|#/.test(lastLine) ? "\n" : ""};`);
+  return lines;
 }
 
 /**
- * Generates executable SQL DDL (`CREATE TABLE`) from a LogicalAST.
+ * Generates executable SQL DDL (`CREATE TABLE` and `CREATE VIEW`) from a LogicalAST.
  */
 export function generateSQL(ast: LogicalAST, options: SqlGenerateOptions = {}): string {
   const dialect: SqlDialect = options.dialect || ast.config.dialect || "postgresql";
@@ -468,7 +579,8 @@ export function generateSQL(ast: LogicalAST, options: SqlGenerateOptions = {}): 
   const lines: string[] = [];
   lines.push(`-- Generated by Neko Model (${dialectTitle})`);
 
-  if (ast.tables.length === 0) {
+  const views = ast.views || [];
+  if (ast.tables.length === 0 && views.length === 0) {
     lines.push("-- No tables defined in diagram.");
     return lines.join("\n") + "\n";
   }
@@ -483,10 +595,21 @@ export function generateSQL(ast: LogicalAST, options: SqlGenerateOptions = {}): 
     fkMap.set(table.id, resolveTableForeignKeys(table, ast));
   }
 
-  const orderedTables = topologicalSortTables(ast.tables, fkMap);
+  const orderedTables = topologicalSort(ast.tables, (t) =>
+    (fkMap.get(t.id) || []).map((fk) => fk.refTable)
+  );
+  const orderedViews = topologicalSort(views, (v) =>
+    (ast.viewDependencies || []).filter((d) => d.to === v.id).map((d) => d.from)
+  );
 
   if (includeDropTables) {
     lines.push("");
+    // Views read from tables, so they are dropped first
+    for (const view of [...orderedViews].reverse()) {
+      const isPg = dialect === "postgresql";
+      const kind = view.materialized && isPg ? "MATERIALIZED VIEW" : "VIEW";
+      lines.push(`DROP ${kind} IF EXISTS ${quoteIdent(view.id, dialect)}${isPg ? " CASCADE" : ""};`);
+    }
     const reversed = [...orderedTables].reverse();
     for (const table of reversed) {
       const qTable = quoteIdent(table.id, dialect);
@@ -559,6 +682,10 @@ export function generateSQL(ast: LogicalAST, options: SqlGenerateOptions = {}): 
     } else {
       lines.push(");");
     }
+  }
+
+  for (const view of orderedViews) {
+    lines.push("", ...buildCreateView(view, ast, fkMap, dialect, includeIfNotExists));
   }
 
   return lines.join("\n") + "\n";

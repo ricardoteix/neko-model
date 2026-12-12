@@ -25,6 +25,26 @@ export interface LogicalTable {
   style?: StyleOverride | null;
 }
 
+export interface LogicalViewColumn {
+  name: string;
+  dataType: string;
+}
+
+export interface LogicalView {
+  id: string;
+  columns: LogicalViewColumn[];
+  materialized?: boolean;
+  query?: string | null;
+  pos?: { x: number; y: number } | null;
+  style?: StyleOverride | null;
+}
+
+export interface LogicalViewDependency {
+  id: string;
+  from: string; // source Table or upstream View ID
+  to: string;   // target View ID
+}
+
 export interface LogicalRelation {
   id: string;
   from: string;
@@ -56,7 +76,9 @@ export interface LogicalAST {
   kind: "logical";
   config: LogicalConfig;
   tables: LogicalTable[];
+  views?: LogicalView[];
   relations: LogicalRelation[];
+  viewDependencies?: LogicalViewDependency[];
   notes?: DiagramNote[];
   noteLinks?: LogicalNoteLink[];
 }
@@ -91,6 +113,28 @@ export interface PositionedLogicalTable {
   style?: StyleOverride | null;
 }
 
+export interface PositionedLogicalView {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  headerHeight: number;
+  rowHeight: number;
+  columns: LogicalViewColumn[];
+  materialized: boolean;
+  query?: string | null;
+  style?: StyleOverride | null;
+}
+
+export interface PositionedLogicalViewDependency {
+  id: string;
+  from: string;
+  to: string;
+  startPoint: { x: number; y: number; side: "left" | "right" | "top" | "bottom" };
+  endPoint: { x: number; y: number; side: "left" | "right" | "top" | "bottom" };
+}
+
 export interface PositionedLogicalRelation {
   id: string;
   from: string;
@@ -113,7 +157,9 @@ export interface PositionedLogicalGraph {
   width: number;
   height: number;
   tables: Map<string, PositionedLogicalTable>;
+  views?: Map<string, PositionedLogicalView>;
   relations: PositionedLogicalRelation[];
+  viewDependencies?: PositionedLogicalViewDependency[];
   notes?: Map<string, PositionedLogicalNote>;
   noteLinks?: PositionedLogicalNoteLink[];
 }

@@ -1,7 +1,8 @@
-import { LogicalAST, LogicalCardinality, SqlDialect, getSqlTypesForDialect } from "../src/index";
+import { LogicalAST, LogicalCardinality, SqlDialect, getSqlTypesForDialect, removeLinkedNode, renameLinkedNode } from "../src/index";
+import { renderViewDependencyInspector, renderViewInspector } from "./logical-view-inspector";
 import { getTranslation } from "./i18n";
 
-function formatDialectBadge(dialect: SqlDialect): string {
+export function formatDialectBadge(dialect: SqlDialect): string {
   switch (dialect) {
     case "mysql":
       return "MySQL";
@@ -12,7 +13,7 @@ function formatDialectBadge(dialect: SqlDialect): string {
   }
 }
 
-function escapeAttr(str: string): string {
+export function escapeAttr(str: string): string {
   return str
     .replace(/&/g, "&amp;")
     .replace(/"/g, "&quot;")
@@ -27,20 +28,41 @@ export interface LogicalInspectorCallbacks {
   serializeAndSync: (skipInspectorUpdate?: boolean) => void;
   onSelectTable: (tableId: string | null) => void;
   onSelectRelation: (relId: string | null) => void;
+  onSelectView: (viewId: string | null) => void;
   renderCanvasProperties?: () => void;
+}
+
+/** What is selected on the logical canvas; at most one field is set. */
+export interface LogicalSelection {
+  tableId?: string | null;
+  relationId?: string | null;
+  viewId?: string | null;
+  viewDependencyId?: string | null;
 }
 
 export function renderLogicalInspector(
   container: HTMLElement,
   initialAst: LogicalAST,
-  selectedTableId: string | null,
-  selectedRelationId: string | null,
+  selection: LogicalSelection,
   cb: LogicalInspectorCallbacks
 ): void {
+  const { tableId: selectedTableId, relationId: selectedRelationId } = selection;
   const t = getTranslation().inspector as any;
 
   // Helper to always fetch the live AST after any re-parse
   const liveAst = () => cb.getAST() || initialAst;
+
+  const selectedView = (initialAst.views || []).find((v) => v.id === selection.viewId);
+  if (selectedView) {
+    renderViewInspector(container, initialAst, selectedView, cb);
+    return;
+  }
+  if (
+    selection.viewDependencyId &&
+    renderViewDependencyInspector(container, initialAst, selection.viewDependencyId, cb)
+  ) {
+    return;
+  }
 
   // 1. Inspect selected Table
   if (selectedTableId) {
@@ -148,7 +170,8 @@ export function renderLogicalInspector(
       if (!liveTable) return;
       const nextId = nameInput.value.trim();
       if (!nextId || nextId === liveTable.id) return;
-      if (ast.tables.some((tb) => tb.id === nextId)) {
+      // Tables and views share one namespace in SQL
+      if ([...ast.tables, ...(ast.views || [])].some((n) => n.id === nextId)) {
         nameInput.value = liveTable.id;
         return;
       }
@@ -159,6 +182,7 @@ export function renderLogicalInspector(
         if (rel.from === oldId) rel.from = nextId;
         if (rel.to === oldId) rel.to = nextId;
       }
+      renameLinkedNode(ast, oldId, nextId);
       cb.onSelectTable(nextId);
       cb.serializeAndSync(false);
     });
@@ -310,6 +334,7 @@ export function renderLogicalInspector(
       cb.recordState();
       ast.tables = ast.tables.filter((tb) => tb.id !== currentTableId);
       ast.relations = ast.relations.filter((r) => r.from !== currentTableId && r.to !== currentTableId);
+      removeLinkedNode(ast, currentTableId);
       cb.onSelectTable(null);
       cb.serializeAndSync(false);
     });

@@ -106,6 +106,34 @@ export function stringifyLogicalAST(ast: LogicalAST): string {
     }
   }
 
+  if (ast.views && ast.views.length > 0) {
+    if (lines[lines.length - 1] !== "") lines.push("");
+    for (const view of ast.views) {
+      const kw = view.materialized ? "materialized_view" : "view";
+      let header = `${kw} ${formatId(view.id)}`;
+      if (view.pos) {
+        header += ` [pos: ${Math.round(view.pos.x)}, ${Math.round(view.pos.y)}]`;
+      }
+      header += formatStyle(view.style);
+
+      const hasQuery = Boolean(view.query && view.query.trim());
+      if (view.columns.length === 0 && !hasQuery) {
+        lines.push(`${header} {}`);
+      } else {
+        lines.push(`${header} {`);
+        for (const col of view.columns) {
+          const typePart = col.dataType ? `: ${col.dataType}` : "";
+          lines.push(`  ${formatId(col.name)}${typePart}`);
+        }
+        if (hasQuery && view.query) {
+          lines.push(`  as: "${escapeNoteDSLText(view.query.trim())}"`);
+        }
+        lines.push("}");
+      }
+      lines.push("");
+    }
+  }
+
   if (ast.relations.length > 0) {
     if (lines[lines.length - 1] !== "") lines.push("");
     for (const rel of ast.relations) {
@@ -121,6 +149,13 @@ export function stringifyLogicalAST(ast: LogicalAST): string {
       const labelPart = rel.label ? ` : "${rel.label}"` : "";
 
       lines.push(`${fromStr} ${leftSym}${lineSym}${rightSym} ${toStr}${labelPart}`);
+    }
+  }
+
+  if (ast.viewDependencies && ast.viewDependencies.length > 0) {
+    if (lines[lines.length - 1] !== "") lines.push("");
+    for (const dep of ast.viewDependencies) {
+      lines.push(`${formatId(dep.from)} ..> ${formatId(dep.to)}`);
     }
   }
 

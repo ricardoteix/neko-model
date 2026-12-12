@@ -9,7 +9,10 @@ import {
   LogicalNotation,
   LogicalNoteLink,
   LogicalRelation,
-  LogicalTable
+  LogicalTable,
+  LogicalView,
+  LogicalViewColumn,
+  LogicalViewDependency
 } from "./types";
 
 const LOGICAL_HEADERS = new Set(["logicaler", "modelologico", "logicoer"]);
@@ -19,6 +22,10 @@ function stripComment(line: string): string {
   let inDouble = false;
   for (let i = 0; i < line.length; i++) {
     const ch = line[i];
+    if (ch === "\\" && (inSingle || inDouble)) {
+      i++; // skip the escaped character
+      continue;
+    }
     if (ch === "'" && !inDouble) inSingle = !inSingle;
     else if (ch === '"' && !inSingle) inDouble = !inDouble;
     else if (!inSingle && !inDouble) {
@@ -28,6 +35,23 @@ function stripComment(line: string): string {
     }
   }
   return line;
+}
+
+/** Index of the first `}` outside a quoted string, or -1. */
+function findClosingBrace(text: string): number {
+  let quote = "";
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === "\\") i++;
+      else if (ch === quote) quote = "";
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === "}") {
+      return i;
+    }
+  }
+  return -1;
 }
 
 function unquote(val: string): string {
@@ -215,7 +239,9 @@ export function parseLogicalDSL(input: string): LogicalAST {
   const lines = input.split(/\r?\n/);
   const config: LogicalConfig = {};
   const tables: LogicalTable[] = [];
+  const views: LogicalView[] = [];
   const relations: LogicalRelation[] = [];
+  const viewDependencies: LogicalViewDependency[] = [];
   const notes: DiagramNote[] = [];
   const noteLinks: LogicalNoteLink[] = [];
 
@@ -379,6 +405,124 @@ export function parseLogicalDSL(input: string): LogicalAST {
       continue;
     }
 
+    // 3a-view. View / Materialized View declaration (the lookahead skips links from a table named "View")
+    const viewMatch = cleaned.match(
+      /^(materialized_view|visao_materializada|visão_materializada|view|visao|visão)\s+(?!--|\.\.|\|\||\|o|o\||\}\||\}o|\()("[^"]+"|[^\s\[{]+)(.*)$/i
+    );
+    if (viewMatch) {
+      const kw = viewMatch[1].toLowerCase();
+      let materialized =
+        kw === "materialized_view" ||
+        kw === "visao_materializada" ||
+        kw === "visão_materializada";
+      const viewId = unquote(viewMatch[2]);
+      const rest = viewMatch[3].trim();
+
+      let pos: { x: number; y: number } | null = null;
+      let style: StyleOverride | null = null;
+
+      const braceIdx = rest.indexOf("{");
+      const metaPart = braceIdx !== -1 ? rest.slice(0, braceIdx) : rest;
+      const bracketMatches = metaPart.match(/\[[^\]]*\]/g);
+      if (bracketMatches) {
+        for (const bm of bracketMatches) {
+          const innerMeta = bm.slice(1, -1);
+          if (/\b(?:materialized|materializada)\b/i.test(innerMeta)) {
+            materialized = true;
+          }
+          const parsedMeta = parseMetaBracket(innerMeta);
+          if (parsedMeta.pos) pos = parsedMeta.pos;
+          if (parsedMeta.style) style = { ...(style || {}), ...parsedMeta.style };
+        }
+      }
+
+      const columns: LogicalViewColumn[] = [];
+      let query: string | null = null;
+
+      const parseViewEntryLine = (entryLine: string, ln: number) => {
+        const trimmedEntry = entryLine.trim().replace(/,\s*$/, "");
+        if (!trimmedEntry) return;
+        // Only a quoted value is the SQL body; `query: text` is an ordinary column
+        const asMatch = trimmedEntry.match(
+          /^(?:as|sql|query)\s*:\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')$/i
+        );
+        if (asMatch) {
+          query = unescapeNoteDSLText(asMatch[1] ?? asMatch[2] ?? "");
+          return;
+        }
+        const col = parseColumnLine(trimmedEntry, ln);
+        if (col) {
+          columns.push({ name: col.name, dataType: col.dataType });
+        }
+      };
+
+      let hasBlock = braceIdx !== -1;
+      let inlineAfterBrace = hasBlock ? rest.slice(braceIdx + 1).trim() : "";
+
+      if (!hasBlock) {
+        let peekIdx = i;
+        while (peekIdx < lines.length && !stripComment(lines[peekIdx]).trim()) {
+          peekIdx++;
+        }
+        if (peekIdx < lines.length && stripComment(lines[peekIdx]).trim().startsWith("{")) {
+          hasBlock = true;
+          inlineAfterBrace = stripComment(lines[peekIdx]).trim().slice(1).trim();
+          i = peekIdx + 1;
+        }
+      }
+
+      if (hasBlock) {
+        let closed = false;
+
+        if (inlineAfterBrace) {
+          const closeIdx = findClosingBrace(inlineAfterBrace);
+          if (closeIdx !== -1) {
+            const inner = inlineAfterBrace.slice(0, closeIdx).trim();
+            if (inner) parseViewEntryLine(inner, lineNum);
+            closed = true;
+          } else {
+            parseViewEntryLine(inlineAfterBrace, lineNum);
+          }
+        }
+
+        while (!closed && i < lines.length) {
+          const colLineNum = i + 1;
+          const colCleaned = stripComment(lines[i]).trim();
+          i++;
+
+          if (!colCleaned) continue;
+          if (colCleaned === "}") {
+            closed = true;
+            break;
+          }
+
+          const closeIdx = findClosingBrace(colCleaned);
+          if (closeIdx !== -1) {
+            const beforeClose = colCleaned.slice(0, closeIdx).trim();
+            if (beforeClose) parseViewEntryLine(beforeClose, colLineNum);
+            closed = true;
+            break;
+          }
+
+          parseViewEntryLine(colCleaned, colLineNum);
+        }
+
+        if (!closed) {
+          throw new ParseError(`Unclosed view block for "${viewId}"`, lineNum, 1);
+        }
+      }
+
+      views.push({
+        id: viewId,
+        columns,
+        materialized,
+        query,
+        pos,
+        style
+      });
+      continue;
+    }
+
     // 3b. Sticky note declaration: note Id "Text" [pos: x, y] [fill: #...]
     const noteMatch = cleaned.match(/^(?:note|nota)\s+(.*)$/i);
     if (noteMatch) {
@@ -487,6 +631,18 @@ export function parseLogicalDSL(input: string): LogicalAST {
       continue;
     }
 
+    // 4c-view. View dependency lineage link: Source ..> ViewName (or Source --> ViewName)
+    const viewDepRe = /^("[^"]+"|\S+?)\s*(?:\.\.>|-->)\s*("[^"]+"|[^\s:]+)$/;
+    const viewDepMatch = cleaned.match(viewDepRe);
+    if (viewDepMatch) {
+      viewDependencies.push({
+        id: `vdep_${viewDependencies.length + 1}`,
+        from: unquote(viewDepMatch[1]),
+        to: unquote(viewDepMatch[2])
+      });
+      continue;
+    }
+
     // 4c. Dotted annotation link: Nota_1 .. Tabela (or Nota_1 -- Tabela)
     const noteLinkRe = /^("[^"]+"|[^\s.]+)\s*(\.\.|--)\s*("[^"]+"|[^\s:]+)$/;
     const noteLinkMatch = cleaned.match(noteLinkRe);
@@ -510,7 +666,9 @@ export function parseLogicalDSL(input: string): LogicalAST {
     kind: "logical",
     config,
     tables,
+    views,
     relations,
+    viewDependencies,
     notes,
     noteLinks
   };
