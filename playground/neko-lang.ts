@@ -17,6 +17,8 @@ const DECLARATION_KEYWORDS = new Set([
   "identifying_relationship", "relacionamento_identificador",
   "specialization", "especializacao",
   "table", "tabela",
+  "view", "visao", "visão",
+  "materialized_view", "visao_materializada", "visão_materializada",
   "note", "nota"
 ]);
 
@@ -26,7 +28,8 @@ const MODIFIER_KEYWORDS = new Set([
   "multivalued", "multivalorado",
   "derived", "derivado",
   "composite", "composto",
-  "pk", "fk", "nn", "uq", "unique", "not", "null", "ref"
+  "pk", "fk", "nn", "uq", "unique", "not", "null", "ref",
+  "materialized", "materializada"
 ]);
 
 const VALUE_KEYWORDS = new Set([
@@ -72,9 +75,10 @@ export const nekoLanguage = StreamLanguage.define({
       return "string";
     }
 
-    // 4. Crow's Foot & Link Connectors: ||--o{, }|..||, --, ==, .., ->
+    // 4. Crow's Foot & Link Connectors: ||--o{, }|..||, --, ==, .., ..>, ->
     if (
       stream.match(/^(\|\||\|o|o\||\}\||\|\{|\}o|o\{)\s*(--|\.\.)\s*(\|\||\|o|o\||\|\{|\}\||o\{|\}o)/) ||
+      stream.match(/^(?:\.\.|--)>/) ||
       stream.match(/^--/) ||
       stream.match(/^==/) ||
       stream.match(/^\.\./) ||

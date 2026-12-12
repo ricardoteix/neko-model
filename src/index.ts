@@ -116,7 +116,7 @@ export * from "./types";
 export { parseLogicalDSL } from "./logical/parser";
 export { stringifyLogicalAST } from "./logical/serializer";
 export { layoutLogicalDiagram } from "./logical/layout";
-export { renderLogicalSVG, renderLogicalRelationInner } from "./logical/renderer";
+export { renderLogicalSVG, renderLogicalRelationInner, renderLogicalViewDependencyInner } from "./logical/renderer";
 export { convertConceptualToLogical, inferSqlType } from "./logical/converter";
 export type {
   SpecializationStrategy,
@@ -134,4 +134,5 @@ export type {
   SqlOnDeleteAction,
   SqlGenerateOptions
 } from "./logical/sql-generator";
+export * from "./logical/view-columns";
 export * from "./logical/types";

@@ -5,8 +5,11 @@ import {
   LogicalRenderOptions,
   PositionedLogicalGraph,
   PositionedLogicalRelation,
-  PositionedLogicalTable
+  PositionedLogicalTable,
+  PositionedLogicalView,
+  PositionedLogicalViewDependency
 } from "./types";
+import { getViewBadge } from "./layout";
 
 const LOGICAL_THEMES: Record<string, string> = {
   default: `
@@ -28,6 +31,11 @@ const LOGICAL_THEMES: Record<string, string> = {
       --logical-line: #37474f;
       --logical-line-text: #1e293b;
       --logical-label-bg: #ffffff;
+      --logical-view-stroke: #7c3aed;
+      --logical-view-header-fill: #f3e8ff;
+      --logical-view-header-text: #5b21b6;
+      --logical-view-badge-bg: #7c3aed;
+      --logical-view-badge-text: #ffffff;
     }
   `,
   dark: `
@@ -49,6 +57,11 @@ const LOGICAL_THEMES: Record<string, string> = {
       --logical-line: #90a4ae;
       --logical-line-text: #e2e8f0;
       --logical-label-bg: #1e1e1e;
+      --logical-view-stroke: #c084fc;
+      --logical-view-header-fill: #2e1065;
+      --logical-view-header-text: #f3e8ff;
+      --logical-view-badge-bg: #c084fc;
+      --logical-view-badge-text: #2e1065;
     }
   `,
   forest: `
@@ -70,6 +83,11 @@ const LOGICAL_THEMES: Record<string, string> = {
       --logical-line: #4e342e;
       --logical-line-text: #3e2723;
       --logical-label-bg: #f4f6f0;
+      --logical-view-stroke: #00796b;
+      --logical-view-header-fill: #e0f2f1;
+      --logical-view-header-text: #004d40;
+      --logical-view-badge-bg: #00796b;
+      --logical-view-badge-text: #ffffff;
     }
   `,
   neutral: `
@@ -91,6 +109,11 @@ const LOGICAL_THEMES: Record<string, string> = {
       --logical-line: #000000;
       --logical-line-text: #000000;
       --logical-label-bg: #ffffff;
+      --logical-view-stroke: #000000;
+      --logical-view-header-fill: #e5e5e5;
+      --logical-view-header-text: #000000;
+      --logical-view-badge-bg: #000000;
+      --logical-view-badge-text: #ffffff;
     }
   `
 };
@@ -122,6 +145,55 @@ const LOGICAL_BASE_STYLES = `
     text-anchor: middle;
     dominant-baseline: middle;
     user-select: none;
+  }
+  .logical-view-card {
+    fill: var(--logical-table-fill);
+    stroke: var(--logical-view-stroke);
+    stroke-width: 1.8px;
+    stroke-dasharray: 6 3;
+  }
+  .logical-view-header {
+    fill: var(--logical-view-header-fill);
+  }
+  .logical-view-header-line {
+    stroke: var(--logical-view-stroke);
+    stroke-width: 1.4px;
+    stroke-dasharray: 6 3;
+  }
+  .logical-view-title {
+    fill: var(--logical-view-header-text);
+    font-size: 13px;
+    font-weight: 700;
+    dominant-baseline: middle;
+    user-select: none;
+  }
+  .logical-view-icon {
+    fill: none;
+    stroke: var(--logical-view-header-text);
+    stroke-width: 1.5px;
+  }
+  .logical-view-badge-bg {
+    fill: var(--logical-view-badge-bg);
+  }
+  .logical-view-badge-text {
+    fill: var(--logical-view-badge-text);
+    font-size: 9.5px;
+    font-weight: 700;
+    text-anchor: middle;
+    dominant-baseline: middle;
+    user-select: none;
+  }
+  .logical-view-dep-path {
+    fill: none;
+    stroke: var(--logical-view-stroke);
+    stroke-width: 1.8px;
+    stroke-dasharray: 5 4;
+  }
+  .logical-view-dep-arrow {
+    fill: var(--logical-bg);
+    stroke: var(--logical-view-stroke);
+    stroke-width: 1.8px;
+    stroke-linejoin: round;
   }
   .logical-row-alt {
     fill: var(--logical-row-alt);
@@ -275,11 +347,14 @@ const LOGICAL_BASE_STYLES = `
     cursor: move;
   }
   .node-group.interactive.selected .logical-table-card,
+  .node-group.interactive.selected .logical-view-card,
   .node-group.interactive.selected .diagram-note-body {
     stroke: #FF5A43 !important;
     stroke-width: 3px !important;
   }
   .edge-group.selected .logical-edge-path,
+  .edge-group.selected .logical-view-dep-path,
+  .edge-group.selected .logical-view-dep-arrow,
   .edge-group.selected .logical-crowsfoot-stroke {
     stroke: #FF5A43 !important;
     stroke-width: 2.6px !important;
@@ -395,12 +470,14 @@ function drawNumericCardLabel(
   return `<text x="${lx}" y="${ly}" class="logical-card-label">${formatNumericCardinality(card)}</text>`;
 }
 
-export function renderLogicalRelationInner(
-  rel: PositionedLogicalRelation,
-  notation: LogicalNotation
-): string {
-  const s = rel.startPoint;
-  const e = rel.endPoint;
+type AnchorPoint = { x: number; y: number; side: "left" | "right" | "top" | "bottom" };
+
+/** Orthogonal path between two card anchors, plus the point where a label fits. */
+function routeEdge(
+  s: AnchorPoint,
+  e: AnchorPoint,
+  isSelfLoop: boolean
+): { d: string; midX: number; midY: number } {
   const sNorm = getSideNormal(s.side);
   const eNorm = getSideNormal(e.side);
   const stub = 28;
@@ -412,7 +489,7 @@ export function renderLogicalRelationInner(
   let midX: number;
   let midY: number;
 
-  if (rel.from === rel.to) {
+  if (isSelfLoop) {
     // Self-relation loop cleanly around bottom-right corner
     const cornerX = s1.x + 24;
     const cornerY = e1.y + 24;
@@ -440,6 +517,17 @@ export function renderLogicalRelationInner(
     midX = (s1.x + e1.x) / 2;
     midY = (s1.y + e1.y) / 2;
   }
+
+  return { d, midX, midY };
+}
+
+export function renderLogicalRelationInner(
+  rel: PositionedLogicalRelation,
+  notation: LogicalNotation
+): string {
+  const s = rel.startPoint;
+  const e = rel.endPoint;
+  const { d, midX, midY } = routeEdge(s, e, rel.from === rel.to);
 
   const showCrowsFoot = notation === "crowsfoot" || notation === "both";
   const showNumeric = notation === "numeric" || notation === "both";
@@ -475,6 +563,96 @@ function drawLogicalRelation(
   return parts;
 }
 
+/** Inner markup of a `Source ..> View` arrow; also used to redraw it while dragging. */
+export function renderLogicalViewDependencyInner(dep: PositionedLogicalViewDependency): string {
+  const e = dep.endPoint;
+  const { ux, uy } = getSideNormal(e.side);
+  const len = 12;
+  const half = 6;
+  // The line stops at the arrow base; the hit area runs up to the card
+  const base = { x: e.x + ux * len, y: e.y + uy * len, side: e.side };
+  const hit = routeEdge(dep.startPoint, e, false).d;
+  const { d } = routeEdge(dep.startPoint, base, false);
+  const a = `${base.x - uy * half} ${base.y + ux * half}`;
+  const b = `${base.x + uy * half} ${base.y - ux * half}`;
+
+  return (
+    `    <path d="${hit}" class="logical-edge-hit" />\n` +
+    `    <path d="${d}" class="logical-view-dep-path" />\n` +
+    `    <path d="M ${a} L ${e.x} ${e.y} L ${b} Z" class="logical-view-dep-arrow" />\n`
+  );
+}
+
+function drawConnectionPorts(box: { x: number; y: number; width: number; height: number }): string {
+  const left = box.x - box.width / 2;
+  const top = box.y - box.height / 2;
+  return (
+    `    <circle cx="${box.x}" cy="${top}" r="6" class="conn-port port-top" data-port="top" />\n` +
+    `    <circle cx="${left + box.width}" cy="${box.y}" r="6" class="conn-port port-right" data-port="right" />\n` +
+    `    <circle cx="${box.x}" cy="${top + box.height}" r="6" class="conn-port port-bottom" data-port="bottom" />\n` +
+    `    <circle cx="${left}" cy="${box.y}" r="6" class="conn-port port-left" data-port="left" />\n`
+  );
+}
+
+/** Rounded-top header strip shared by table and view cards. */
+function headerStripPath(left: number, top: number, w: number, hh: number, r: number): string {
+  return `M ${left + r} ${top} L ${left + w - r} ${top} Q ${left + w} ${top} ${left + w} ${top + r} L ${left + w} ${top + hh} L ${left} ${top + hh} L ${left} ${top + r} Q ${left} ${top} ${left + r} ${top} Z`;
+}
+
+function drawLogicalView(view: PositionedLogicalView, interactive: boolean): string {
+  const left = view.x - view.width / 2;
+  const top = view.y - view.height / 2;
+  const w = view.width;
+  const h = view.height;
+  const hh = view.headerHeight;
+  const rh = view.rowHeight;
+  const r = 10;
+  const midY = top + hh / 2;
+
+  const styleAttr = (prop: string, value?: string | null) =>
+    value ? ` style="${prop}: ${escapeXml(value)};"` : "";
+  const strokeAttr = styleAttr("stroke", view.style?.stroke);
+  const badge = getViewBadge(view.materialized);
+  const badgeX = left + w - 10 - badge.width;
+
+  let out = `  <g id="node_${escapeXml(view.id)}" class="node-group${interactive ? " interactive" : ""}" data-id="${escapeXml(view.id)}" data-type="view">\n`;
+  // Fill without stroke first, so the dashed border is drawn only once
+  out += `    <rect x="${left}" y="${top}" width="${w}" height="${h}" rx="${r}" class="logical-view-card" style="stroke: none;" />\n`;
+  out += `    <path d="${headerStripPath(left, top, w, hh, r)}" class="logical-view-header"${styleAttr("fill", view.style?.fill)} />\n`;
+  out += `    <line x1="${left}" y1="${top + hh}" x2="${left + w}" y2="${top + hh}" class="logical-view-header-line"${strokeAttr} />\n`;
+  // Eye icon
+  const iconAttr = styleAttr("stroke", view.style?.text);
+  out += `    <path d="M ${left + 10} ${midY} Q ${left + 18} ${midY - 9} ${left + 26} ${midY} Q ${left + 18} ${midY + 9} ${left + 10} ${midY} Z" class="logical-view-icon"${iconAttr} />\n`;
+  out += `    <circle cx="${left + 18}" cy="${midY}" r="2.2" class="logical-view-icon"${iconAttr} />\n`;
+  out += `    <text x="${left + 34}" y="${midY + 1}" class="logical-view-title"${styleAttr("fill", view.style?.text)}>${escapeXml(view.id)}</text>\n`;
+  out += `    <rect x="${badgeX}" y="${midY - 8}" width="${badge.width}" height="16" rx="8" class="logical-view-badge-bg" />\n`;
+  out += `    <text x="${badgeX + badge.width / 2}" y="${midY + 0.5}" class="logical-view-badge-text">${badge.label}</text>\n`;
+
+  if (view.columns.length === 0) {
+    out += `    <text x="${view.x}" y="${top + hh + rh / 2}" class="logical-empty-cols">(sem colunas)</text>\n`;
+  }
+  view.columns.forEach((col, idx) => {
+    const rowTop = top + hh + idx * rh;
+    const rowMidY = rowTop + rh / 2 + 0.5;
+    if (idx % 2 === 1) {
+      out += `    <rect x="${left + 1.5}" y="${rowTop}" width="${w - 3}" height="${rh}" class="logical-row-alt" />\n`;
+    }
+    if (idx > 0) {
+      out += `    <line x1="${left + 1}" y1="${rowTop}" x2="${left + w - 1}" y2="${rowTop}" class="logical-row-divider" />\n`;
+    }
+    out += `    <text x="${left + 10}" y="${rowMidY}" class="logical-col-name">${escapeXml(col.name)}</text>\n`;
+    if (col.dataType) {
+      out += `    <text x="${left + w - 10}" y="${rowMidY}" class="logical-col-type">${escapeXml(col.dataType)}</text>\n`;
+    }
+  });
+
+  const borderStyle = `fill: none;${view.style?.stroke ? ` stroke: ${escapeXml(view.style.stroke)};` : ""}`;
+  out += `    <rect x="${left}" y="${top}" width="${w}" height="${h}" rx="${r}" class="logical-view-card" style="${borderStyle}" />\n`;
+
+  if (interactive) out += drawConnectionPorts(view);
+  return out + `  </g>\n`;
+}
+
 function drawLogicalTable(table: PositionedLogicalTable, interactive: boolean): string {
   const left = table.x - table.width / 2;
   const top = table.y - table.height / 2;
@@ -491,7 +669,7 @@ function drawLogicalTable(table: PositionedLogicalTable, interactive: boolean): 
   const gAttr = `class="node-group${interactive ? " interactive" : ""}" data-id="${escapeXml(table.id)}" data-type="table"`;
 
   // Header rounded top corners path
-  const headerPath = `M ${left + r} ${top} L ${left + w - r} ${top} Q ${left + w} ${top} ${left + w} ${top + r} L ${left + w} ${top + hh} L ${left} ${top + hh} L ${left} ${top + r} Q ${left} ${top} ${left + r} ${top} Z`;
+  const headerPath = headerStripPath(left, top, w, hh, r);
 
   let out = `  <g id="node_${escapeXml(table.id)}" ${gAttr}>\n`;
   // Outer card background
@@ -558,12 +736,7 @@ function drawLogicalTable(table: PositionedLogicalTable, interactive: boolean): 
     });
   }
 
-  if (interactive) {
-    out += `    <circle cx="${table.x}" cy="${top}" r="6" class="conn-port port-top" data-port="top" />\n`;
-    out += `    <circle cx="${left + w}" cy="${table.y}" r="6" class="conn-port port-right" data-port="right" />\n`;
-    out += `    <circle cx="${table.x}" cy="${top + h}" r="6" class="conn-port port-bottom" data-port="bottom" />\n`;
-    out += `    <circle cx="${left}" cy="${table.y}" r="6" class="conn-port port-left" data-port="left" />\n`;
-  }
+  if (interactive) out += drawConnectionPorts(table);
 
   out += `  </g>\n`;
   return out;
@@ -608,6 +781,13 @@ export function renderLogicalSVG(
     output += drawLogicalRelation(rel, notation);
   }
 
+  // Draw view lineage arrows
+  for (const dep of graph.viewDependencies || []) {
+    output += `  <g class="edge-group logical-view-dep-edge" data-edge-kind="view-dep" data-id="${escapeXml(dep.id)}" data-from="${escapeXml(dep.from)}" data-to="${escapeXml(dep.to)}">\n`;
+    output += renderLogicalViewDependencyInner(dep);
+    output += `  </g>\n`;
+  }
+
   // Draw dotted note annotation links
   if (graph.noteLinks) {
     for (const link of graph.noteLinks) {
@@ -621,6 +801,10 @@ export function renderLogicalSVG(
   // Draw tables on top
   for (const table of graph.tables.values()) {
     output += drawLogicalTable(table, interactive);
+  }
+
+  for (const view of graph.views?.values() || []) {
+    output += drawLogicalView(view, interactive);
   }
 
   // Draw sticky notes

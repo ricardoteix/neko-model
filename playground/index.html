@@ -283,6 +283,10 @@
             <span class="tool-icon">⊞</span>
             <span class="tool-label" id="tool-lbl-table">Tabela</span>
           </button>
+          <button class="tool-btn logical-tool hidden" id="tool-btn-view" data-tool="view" title="Adicionar View (visão)">
+            <span class="tool-icon">👁</span>
+            <span class="tool-label" id="tool-lbl-view">View</span>
+          </button>
           <div class="tool-divider"></div>
           <button class="tool-btn" id="tool-btn-note" data-tool="note" title="Adicionar Nota / Anotação">
             <span class="tool-icon">📝</span>
@@ -572,7 +576,7 @@
           <div class="modal-icon-wrapper">🧾</div>
           <div style="flex: 1;">
             <h3 id="sql-modal-title">Exportar SQL DDL</h3>
-            <p id="sql-modal-subtitle" class="welcome-modal-subtitle">Script CREATE TABLE gerado automaticamente em ordem de dependência</p>
+            <p id="sql-modal-subtitle" class="welcome-modal-subtitle">Script de tabelas e Views gerado automaticamente em ordem de dependência</p>
           </div>
           <button id="sql-btn-close" class="btn-icon" title="Fechar (Esc)">✕</button>
         </div>
@@ -606,7 +610,7 @@
             </label>
             <label class="inspector-checkbox">
               <input type="checkbox" id="sql-chk-drop" />
-              <span id="lbl-sql-drop">Incluir DROP TABLE IF EXISTS no início</span>
+              <span id="lbl-sql-drop">Incluir DROP TABLE / VIEW IF EXISTS no início</span>
             </label>
           </div>
 

@@ -8,6 +8,9 @@ import {
   stringifyLogicalAST,
   layoutLogicalDiagram,
   renderLogicalRelationInner,
+  renderLogicalViewDependencyInner,
+  canLinkViewDependency,
+  removeLinkedNode,
   convertConceptualToLogical,
   convertConceptualNotation,
   slugifyDiagramTitle,
@@ -383,8 +386,15 @@ document.addEventListener("DOMContentLoaded", () => {
   const selectedIds = new Set<string>();
   let selectedEdge: { from: string; to: string } | null = null;
   let selectedRelationId: string | null = null;
+  let selectedViewDepId: string | null = null;
   let selectedNoteLinkId: string | null = null;
   let parsedAST: any = null;
+
+  function logicalNodeType(id: string): "table" | "view" | "note" {
+    const ast = parsedAST as LogicalAST;
+    if ((ast.notes || []).some((n) => n.id === id)) return "note";
+    return (ast.views || []).some((v) => v.id === id) ? "view" : "table";
+  }
 
   function syncDiagramModeUI() {
     const tHeader = getTranslation().header as any;
@@ -428,7 +438,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Reset active tool to select if current tool is hidden in this mode
     const invalidInLogical = isLogical && ["entity", "relationship", "specialization", "attribute"].includes(activeTool);
-    const invalidInConceptual = !isLogical && activeTool === "table";
+    const invalidInConceptual = !isLogical && ["table", "view"].includes(activeTool);
     if (invalidInLogical || invalidInConceptual) {
       activeTool = "select";
       document.querySelectorAll(".tool-btn").forEach((b) => b.classList.remove("active"));
@@ -682,6 +692,7 @@ document.addEventListener("DOMContentLoaded", () => {
         selectedType = null;
         selectedEdge = null;
         selectedRelationId = null;
+        selectedViewDepId = null;
         selectedNoteLinkId = null;
         selectedIds.clear();
       }
@@ -1144,13 +1155,12 @@ document.addEventListener("DOMContentLoaded", () => {
           recordState();
           selectedIds.forEach((id) => {
             logicalAst.tables = logicalAst.tables.filter((tb) => tb.id !== id);
+            logicalAst.views = (logicalAst.views || []).filter((v) => v.id !== id);
             logicalAst.relations = logicalAst.relations.filter((r) => r.from !== id && r.to !== id);
             if (logicalAst.notes) {
               logicalAst.notes = logicalAst.notes.filter((n) => n.id !== id);
             }
-            if (logicalAst.noteLinks) {
-              logicalAst.noteLinks = logicalAst.noteLinks.filter((l) => l.from !== id && l.to !== id);
-            }
+            removeLinkedNode(logicalAst, id);
           });
           clearSelection();
           serializeAndSync();
@@ -1159,6 +1169,13 @@ document.addEventListener("DOMContentLoaded", () => {
         } else if (selectedRelationId) {
           recordState();
           logicalAst.relations = logicalAst.relations.filter((r) => r.id !== selectedRelationId);
+          clearSelection();
+          serializeAndSync();
+          e.preventDefault();
+          return;
+        } else if (selectedViewDepId) {
+          recordState();
+          logicalAst.viewDependencies = (logicalAst.viewDependencies || []).filter((d) => d.id !== selectedViewDepId);
           clearSelection();
           serializeAndSync();
           e.preventDefault();
@@ -1223,6 +1240,7 @@ document.addEventListener("DOMContentLoaded", () => {
     selectedType = null;
     selectedEdge = null;
     selectedRelationId = null;
+    selectedViewDepId = null;
     selectedNoteLinkId = null;
     selectedIds.clear();
     updateVisualSelection();
@@ -1248,6 +1266,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const relId = g.getAttribute("data-id");
         if (edgeKind === "note-link") {
           g.classList.toggle("selected", Boolean(selectedNoteLinkId && relId === selectedNoteLinkId));
+        } else if (edgeKind === "view-dep") {
+          g.classList.toggle("selected", Boolean(selectedViewDepId && relId === selectedViewDepId));
         } else {
           g.classList.toggle("selected", Boolean(selectedRelationId && relId === selectedRelationId));
         }
@@ -1357,6 +1377,11 @@ document.addEventListener("DOMContentLoaded", () => {
               : t.pos
         };
       }),
+      views: (logicalAst.views || []).map((v) => {
+        const moved = draggedMap.get(v.id);
+        const basePos = dragLogicalBaseGraph!.views?.get(v.id);
+        return { ...v, pos: moved || (basePos ? { x: basePos.x, y: basePos.y } : v.pos) };
+      }),
       notes: (logicalAst.notes || []).map((n) => {
         const moved = draggedMap.get(n.id);
         const basePos = dragLogicalBaseGraph!.notes?.get(n.id);
@@ -1379,6 +1404,12 @@ document.addEventListener("DOMContentLoaded", () => {
       if (edgeGroup) {
         edgeGroup.innerHTML = renderLogicalRelationInner(rel, logicalNotation);
       }
+    }
+
+    for (const dep of tempGraph.viewDependencies || []) {
+      if (!draggedMap.has(dep.from) && !draggedMap.has(dep.to)) continue;
+      const depGroup = svgEl.querySelector(`.edge-group.logical-view-dep-edge[data-id="${dep.id}"]`);
+      if (depGroup) depGroup.innerHTML = renderLogicalViewDependencyInner(dep);
     }
 
     for (const link of tempGraph.noteLinks || []) {
@@ -1536,6 +1567,7 @@ document.addEventListener("DOMContentLoaded", () => {
           selectedType = "note";
           selectedEdge = null;
           selectedRelationId = null;
+          selectedViewDepId = null;
           selectedNoteLinkId = null;
           setTimeout(() => {
             const ta = document.getElementById("note-text-input") as HTMLTextAreaElement | null;
@@ -1567,6 +1599,22 @@ document.addEventListener("DOMContentLoaded", () => {
           selectedId = newTableId;
           selectedType = "table";
           selectedRelationId = null;
+          selectedViewDepId = null;
+        } else if (activeTool === "view" && diagramKind === "logical") {
+          const logicalAst = parsedAST as LogicalAST;
+          const views = logicalAst.views || (logicalAst.views = []);
+          const usedIds = new Set([...logicalAst.tables, ...views].map((n) => n.id));
+          let num = 1;
+          while (usedIds.has(`vw_${num}`)) num++;
+          const newViewId = `vw_${num}`;
+          views.push({ id: newViewId, columns: [], pos: { x: finalX, y: finalY } });
+          selectedIds.clear();
+          selectedIds.add(newViewId);
+          selectedId = newViewId;
+          selectedType = "view";
+          selectedRelationId = null;
+          selectedNoteLinkId = null;
+          selectedViewDepId = null;
         } else if (activeTool === "entity") {
           parsedAST.entities.push({
             id: `Entity_${uniqueNum}`,
@@ -1690,8 +1738,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (selectedIds.size > 0) {
                   selectedId = Array.from(selectedIds)[selectedIds.size - 1];
                   if (diagramKind === "logical") {
-                    const isNote = (parsedAST.notes || []).some((n: DiagramNote) => n.id === selectedId);
-                    selectedType = isNote ? "note" : "table";
+                    selectedType = logicalNodeType(selectedId);
                   } else {
                     const ent = parsedAST.entities.find((x: any) => x.id === selectedId);
                     const rel = parsedAST.relationships.find((x: any) => x.id === selectedId);
@@ -1725,6 +1772,7 @@ document.addEventListener("DOMContentLoaded", () => {
           }
           selectedEdge = null;
           selectedRelationId = null;
+          selectedViewDepId = null;
           selectedNoteLinkId = null;
           updateVisualSelection();
           renderInspector();
@@ -1747,15 +1795,14 @@ document.addEventListener("DOMContentLoaded", () => {
               selectedIds.forEach((sId) => {
                 const nodeEl = svgEl.querySelector(`.node-group[data-id="${sId}"]`) as SVGGElement;
                 const tablePos = lGraph.tables.get(sId);
-                const notePos = lGraph.notes?.get(sId);
-                const pos = tablePos || notePos;
+                const pos = tablePos || lGraph.views?.get(sId) || lGraph.notes?.get(sId);
                 if (nodeEl && pos) {
                   draggedNodes.push({
                     id: sId,
                     group: nodeEl,
                     initialX: pos.x,
                     initialY: pos.y,
-                    type: tablePos ? "table" : "note",
+                    type: logicalNodeType(sId),
                     initialOffset: null,
                     isSatellite: false
                   });
@@ -1855,14 +1902,21 @@ document.addEventListener("DOMContentLoaded", () => {
           if (edgeKind === "note-link") {
             selectedNoteLinkId = relId;
             selectedRelationId = null;
+            selectedViewDepId = null;
+          } else if (edgeKind === "view-dep") {
+            selectedViewDepId = relId;
+            selectedRelationId = null;
+            selectedNoteLinkId = null;
           } else {
             selectedRelationId = relId;
+            selectedViewDepId = null;
             selectedNoteLinkId = null;
           }
           selectedEdge = null;
         } else {
           selectedEdge = { from, to };
           selectedRelationId = null;
+          selectedViewDepId = null;
           selectedNoteLinkId = null;
         }
         updateVisualSelection();
@@ -1915,27 +1969,23 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (diagramKind === "logical") {
         const lGraph = layoutLogicalDiagram(parsedAST as LogicalAST);
-        lGraph.tables.forEach((node, id) => {
+        for (const node of [
+          ...lGraph.tables.values(),
+          ...(lGraph.views?.values() || []),
+          ...(lGraph.notes?.values() || [])
+        ]) {
           const nodeMinX = node.x - node.width / 2;
           const nodeMaxX = node.x + node.width / 2;
           const nodeMinY = node.y - node.height / 2;
           const nodeMaxY = node.y + node.height / 2;
           const intersects = !(nodeMaxX < minX || nodeMinX > minX + width || nodeMaxY < minY || nodeMinY > minY + height);
-          if (intersects) newSelected.add(id);
-        });
-        lGraph.notes?.forEach((node, id) => {
-          const nodeMinX = node.x - node.width / 2;
-          const nodeMaxX = node.x + node.width / 2;
-          const nodeMinY = node.y - node.height / 2;
-          const nodeMaxY = node.y + node.height / 2;
-          const intersects = !(nodeMaxX < minX || nodeMinX > minX + width || nodeMaxY < minY || nodeMinY > minY + height);
-          if (intersects) newSelected.add(id);
-        });
+          if (intersects) newSelected.add(node.id);
+        }
         selectedIds.clear();
         newSelected.forEach(id => selectedIds.add(id));
         if (selectedIds.size > 0 && (!selectedId || !selectedIds.has(selectedId))) {
           selectedId = Array.from(selectedIds)[0];
-          selectedType = lGraph.notes?.has(selectedId) ? "note" : "table";
+          selectedType = logicalNodeType(selectedId);
         }
       } else {
         const graph = layoutDiagram(parsedAST);
@@ -1993,6 +2043,8 @@ document.addEventListener("DOMContentLoaded", () => {
             const finalY = snapVal(dn.initialY + currentDy);
             const tbl = logicalAst.tables.find((tb) => tb.id === dn.id);
             if (tbl) tbl.pos = { x: finalX, y: finalY };
+            const vw = (logicalAst.views || []).find((v) => v.id === dn.id);
+            if (vw) vw.pos = { x: finalX, y: finalY };
             const nt = (logicalAst.notes || []).find((n) => n.id === dn.id);
             if (nt) nt.pos = { x: finalX, y: finalY };
           }
@@ -2078,7 +2130,35 @@ document.addEventListener("DOMContentLoaded", () => {
       if (targetGroup) {
         const targetId = targetGroup.getAttribute("data-id") || "";
         
-        if (targetId && targetId !== linkSourceId) {
+        // View lineage: a table is always the source, whatever the drag direction
+        let viewLink: { from: string; to: string } | null = null;
+        if (targetId && targetId !== linkSourceId && diagramKind === "logical") {
+          const sourceType = logicalNodeType(linkSourceId);
+          const targetType = logicalNodeType(targetId);
+          if (sourceType !== "note" && targetType !== "note" && (sourceType === "view" || targetType === "view")) {
+            viewLink =
+              targetType === "view"
+                ? { from: linkSourceId, to: targetId }
+                : { from: targetId, to: linkSourceId };
+          }
+        }
+
+        if (viewLink) {
+          const logicalAst = parsedAST as LogicalAST;
+          if (canLinkViewDependency(logicalAst, viewLink.from, viewLink.to)) {
+            recordState();
+            const deps = logicalAst.viewDependencies || (logicalAst.viewDependencies = []);
+            const newDepId = `vdep_${deps.length + 1}`;
+            deps.push({ id: newDepId, ...viewLink });
+            selectedIds.clear();
+            selectedId = null;
+            selectedType = null;
+            selectedRelationId = null;
+            selectedNoteLinkId = null;
+            selectedViewDepId = newDepId;
+            serializeAndSync();
+          }
+        } else if (targetId && targetId !== linkSourceId) {
           recordState();
           if (diagramKind === "logical") {
             const logicalAst = parsedAST as LogicalAST;
@@ -2104,6 +2184,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 selectedId = null;
                 selectedType = null;
                 selectedRelationId = null;
+                selectedViewDepId = null;
                 selectedNoteLinkId = newLinkId;
               }
               serializeAndSync();
@@ -2156,6 +2237,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 selectedType = null;
                 selectedNoteLinkId = null;
                 selectedRelationId = newRelId;
+                selectedViewDepId = null;
               }
               serializeAndSync();
             }
@@ -2533,6 +2615,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const toolLblTable = document.getElementById("tool-lbl-table");
     if (toolLblTable) toolLblTable.textContent = (t.toolbox as any).table || "Tabela";
 
+    const toolBtnView = document.getElementById("tool-btn-view");
+    if (toolBtnView) toolBtnView.title = (t.toolbox as any).viewTitle;
+    const toolLblView = document.getElementById("tool-lbl-view");
+    if (toolLblView) toolLblView.textContent = (t.toolbox as any).view;
+
     const toolBtnNote = document.getElementById("tool-btn-note");
     if (toolBtnNote) toolBtnNote.title = (t.toolbox as any).noteTitle || "Adicionar Nota / Anotação";
     const toolLblNote = document.getElementById("tool-lbl-note");
@@ -2579,7 +2666,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function hasElementSelection(): boolean {
-    return Boolean(selectedId || selectedEdge || selectedRelationId || selectedNoteLinkId);
+    return Boolean(selectedId || selectedEdge || selectedRelationId || selectedNoteLinkId || selectedViewDepId);
   }
 
   function setSqlDialect(nextDialect: SqlDialect, persistToAst = true) {
@@ -2612,6 +2699,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (isLogical && parsedAST) {
       const lAst = parsedAST as LogicalAST;
       stats.push(`${lAst.tables.length} ${t.canvasSummaryTables || "tabelas"}`);
+      if ((lAst.views?.length || 0) > 0) {
+        stats.push(`${lAst.views!.length} ${t.canvasSummaryViews}`);
+      }
       stats.push(`${lAst.relations.length} ${t.canvasSummaryRelations || "relac."}`);
       if ((lAst.notes?.length || 0) > 0) {
         stats.push(`${lAst.notes!.length} ${t.canvasSummaryNotes || "notas"}`);
@@ -3316,8 +3406,12 @@ document.addEventListener("DOMContentLoaded", () => {
       renderLogicalInspector(
         inspectorContent,
         parsedAST as LogicalAST,
-        selectedType === "table" ? selectedId : null,
-        selectedRelationId,
+        {
+          tableId: selectedType === "table" ? selectedId : null,
+          relationId: selectedRelationId,
+          viewId: selectedType === "view" ? selectedId : null,
+          viewDependencyId: selectedViewDepId
+        },
         {
           getAST: () => parsedAST as LogicalAST,
           dialect: (parsedAST as LogicalAST).config.dialect || sqlDialect,
@@ -3335,12 +3429,22 @@ document.addEventListener("DOMContentLoaded", () => {
               selectedType = null;
             }
             selectedRelationId = null;
+            selectedViewDepId = null;
+          },
+          onSelectView: (viewId) => {
+            selectedIds.clear();
+            if (viewId) selectedIds.add(viewId);
+            selectedId = viewId;
+            selectedType = viewId ? "view" : null;
+            selectedRelationId = null;
+            selectedViewDepId = null;
           },
           onSelectRelation: (relId) => {
             selectedIds.clear();
             selectedId = null;
             selectedType = null;
             selectedRelationId = relId;
+            selectedViewDepId = null;
           }
         }
       );
@@ -4860,13 +4964,13 @@ document.addEventListener("DOMContentLoaded", () => {
       const logicalAst = parsedAST as LogicalAST;
       const lGraph = layoutLogicalDiagram(logicalAst);
       const selectedList = Array.from(selectedIds);
-      const refPos = lGraph.tables.get(selectedList[0]) || lGraph.notes?.get(selectedList[0]);
+      const refPos = lGraph.tables.get(selectedList[0]) || lGraph.views?.get(selectedList[0]) || lGraph.notes?.get(selectedList[0]);
       if (!refPos) return;
       const alignValue = direction === "horizontal" ? refPos.y : refPos.x;
 
       selectedList.forEach((id) => {
-        const curPos = lGraph.tables.get(id) || lGraph.notes?.get(id);
-        const tbl = logicalAst.tables.find((tb) => tb.id === id);
+        const curPos = lGraph.tables.get(id) || lGraph.views?.get(id) || lGraph.notes?.get(id);
+        const tbl = [...logicalAst.tables, ...(logicalAst.views || [])].find((n) => n.id === id);
         const nt = (logicalAst.notes || []).find((n) => n.id === id);
         if (!curPos) return;
         if (tbl) {

@@ -44,6 +44,7 @@ A declarative compiler, SVG renderer, and bidirectional visual editor for end-to
   - **Anti-hybrid protection**: live semantic linter with top-right canvas badge & one-click quick-fixes, contextual connection inspector separating Cardinality from Role, and confirmation modal summarizing changes when switching schools.
 - **Logical Relational Model (`logicalER` / `modeloLogico`)**: Tables with typed columns, visual constraint badges (`PK`, `FK`, `NN`, `UQ`), inline SQL dialect directive (`dialect postgresql | mysql | sqlite`) with DBMS-specific type suggestions, identifying (solid) and non-identifying (dashed) relationships, supporting **Crow's Foot**, **Numeric `(1,1)` / `(0,n)`**, or **Both** notations simultaneously (default).
 - **Automatic Foreign Key Creation**: Dragging a connection port from Table A to Table B on the logical canvas creates the relationship and automatically appends the corresponding `FK` column derived from Table A's `PK`.
+- **Views (`view` / `visao`)**: Dashed cards for `CREATE VIEW` and `CREATE MATERIALIZED VIEW`, with `..>` dependency arrows, column import from sources, and an editable or auto-generated `SELECT`.
 - **Sticky Notes & Annotations (`note` / `nota`)**: Folded-corner visual notes with a default light-yellow background (`#fef9c3`), customizable pastel swatches, multiline text, and **dotted annotation links** to any element in both modes.
 
 ### Conversion & Code Generation
@@ -222,6 +223,32 @@ Order ||--|{ OrderItem : "contains"
 Product (1,1) -- (0,n) OrderItem : "referenced by"
 ```
 
+### Views (`view` / `visao`)
+
+A view is a named query: it shows columns (name and type) but has no PK, FK, or other constraints.
+
+```logicalER
+view vw_orders [pos: 580, 280] {
+  name: varchar(100)
+  total_amount: numeric(10,2)
+}
+
+materialized_view vw_customer_total {
+  name: varchar(100)
+  total_spent: numeric(10,2)
+  as: "SELECT name, SUM(total_amount) AS total_spent FROM vw_orders GROUP BY name"
+}
+
+Customer ..> vw_orders
+Order ..> vw_orders
+vw_orders ..> vw_customer_total
+```
+
+- **`Source ..> View`**: states which tables or views it reads from. Creates no FK. On the canvas, drag between a table and a view in either direction. The canvas refuses links that would form a cycle.
+- **`as: "SELECT ..."`** *(optional)*: query used in the exported SQL. Use `\n` for line breaks and `\"` for quotes. Without it, the SELECT is generated from the columns and linked sources, joined through the diagram's FKs. If the sources have no FK between them, the script uses `CROSS JOIN` and adds a comment asking for review.
+- **Materialized view**: `materialized_view` / `visao_materializada` or `[materialized]`. PostgreSQL only; exported as a regular view, with a comment, in MySQL and SQLite.
+- **Import columns**: pick columns from linked sources in the view inspector. Repeated names get the source name appended (e.g. `id_Order`).
+
 ---
 
 ## 📝 Sticky Notes & Annotations (`note` / `nota`)
@@ -283,6 +310,7 @@ While in **Logical** mode, click **`🧾 Export SQL`** (in the header or Hamburg
 
 - **Supported dialects**: **PostgreSQL** *(default)*, **MySQL (`InnoDB` / `utf8mb4`)**, and **SQLite (`PRAGMA foreign_keys = ON`)**.
 - **Topological dependency ordering**: parent tables are emitted before dependent child tables (and `DROP TABLE IF EXISTS` in reverse dependency order when enabled).
+- **Views**: created after tables, in `..>` order, and dropped before them. If your query reads from another view, link them with `..>` to guarantee the order.
 - **Composite keys & safe quoting**: handles composite `PRIMARY KEY` and `FOREIGN KEY` constraints, infers FK targets from diagram relations when inline references are omitted, and quotes SQL reserved words automatically (e.g., `"Order"` / `` `Order` ``).
 - **Configurable options**: `IF NOT EXISTS`, `DROP TABLE IF EXISTS`, and `ON DELETE` action (`NO ACTION`, `RESTRICT`, `CASCADE`, `SET NULL`).
 

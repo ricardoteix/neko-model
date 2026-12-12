@@ -44,6 +44,7 @@ Um compilador declarativo, renderizador SVG e editor visual bidirecional para **
   - **Proteção contra diagramas híbridos**: validador semântico em tempo real com badge flutuante no canvas e correção em 1 clique, inspetor contextual separando Cardinalidade de Papel (`role`) e modal de confirmação ao converter entre escolas.
 - **Modelo Lógico Relacional (`modeloLogico` / `logicalER`)**: Tabelas com colunas tipadas, badges visuais (`PK`, `FK`, `NN`, `UQ`), diretiva de dialeto SQL (`dialeto postgresql | mysql | sqlite`) com sugestões de tipos por SGBD, relacionamentos identificadores (linha sólida) e não-identificadores (linha tracejada), com suporte a **Pé-de-Galinha (Crow's Foot)**, **Numérica `(1,1)` / `(0,n)`** (estilo brModelo/Heuser) ou **Ambos** simultaneamente (padrão).
 - **Criação Automática de FK**: Ao arrastar uma ligação entre duas tabelas no canvas lógico, o editor cria o relacionamento e já adiciona automaticamente a coluna `FK` baseada na `PK` da tabela de origem.
+- **Views (`visao` / `view`)**: Cartões de borda tracejada para `CREATE VIEW` e `CREATE MATERIALIZED VIEW`, com setas de dependência `..>`, importação de colunas das origens e `SELECT` editável ou gerado automaticamente.
 - **Notas / Anotações (`nota` / `note`)**: Post-its visuais com fundo amarelo claro padrão (`#fef9c3`), paleta pastel personalizável, suporte a múltiplas linhas e **ligações pontilhadas** com qualquer elemento em ambos os modelos.
 
 ### Conversão & Geração de Código
@@ -222,6 +223,32 @@ Pedido ||--|{ ItemPedido : "contem"
 Produto (1,1) -- (0,n) ItemPedido : "referencia"
 ```
 
+### Views (`visao` / `view`)
+
+Uma View é uma consulta com nome: mostra colunas (nome e tipo), mas não tem PK, FK nem outras restrições.
+
+```logicalER
+visao vw_pedidos [pos: 580, 280] {
+  nome: varchar(100)
+  valor_total: numeric(10,2)
+}
+
+visao_materializada vw_total_cliente {
+  nome: varchar(100)
+  total_gasto: numeric(10,2)
+  as: "SELECT nome, SUM(valor_total) AS total_gasto FROM vw_pedidos GROUP BY nome"
+}
+
+Cliente ..> vw_pedidos
+Pedido ..> vw_pedidos
+vw_pedidos ..> vw_total_cliente
+```
+
+- **`Origem ..> View`**: indica de quais tabelas ou Views ela lê. Não cria FK. No canvas, arraste entre uma tabela e uma View em qualquer direção. O canvas recusa ligações que formem um ciclo.
+- **`as: "SELECT ..."`** *(opcional)*: consulta usada no SQL exportado. Use `\n` para quebras de linha e `\"` para aspas. Sem ela, o SELECT é gerado com as colunas e origens ligadas, unidas pelas FKs do diagrama. Se não houver FK entre as origens, o script usa `CROSS JOIN` e inclui um comentário pedindo revisão.
+- **View materializada**: `visao_materializada` / `materialized_view` ou `[materialized]`. Só existe no PostgreSQL; em MySQL e SQLite é exportada como View comum, com um comentário.
+- **Importar colunas**: no inspetor da View, escolha colunas das origens ligadas. Nomes repetidos recebem o nome da origem (ex: `id_Pedido`).
+
 ---
 
 ## 📝 Notas e Anotações (`nota` / `note`)
@@ -283,6 +310,7 @@ No modo **Lógico**, clique em **`🧾 Exportar SQL`** (no cabeçalho ou no Menu
 
 - **Dialetos suportados**: **PostgreSQL** *(padrão)*, **MySQL (`InnoDB` / `utf8mb4`)** e **SQLite (`PRAGMA foreign_keys = ON`)**.
 - **Ordenação topológica**: emite tabelas referenciadas antes das tabelas dependentes (e `DROP TABLE IF EXISTS` na ordem inversa quando ativado).
+- **Views**: criadas depois das tabelas, na ordem das ligações `..>`, e removidas antes delas. Se a sua consulta lê de outra View, ligue as duas com `..>` para garantir a ordem.
 - **Chaves compostas e escape automático**: suporta `PRIMARY KEY` e `FOREIGN KEY` compostas, inferência de FKs pelas conexões do diagrama e escape automático de palavras reservadas (como `"Order"` / `` `Order` ``).
 - **Opções configuráveis**: `IF NOT EXISTS`, `DROP TABLE IF EXISTS` e cláusula `ON DELETE` (`NO ACTION`, `RESTRICT`, `CASCADE`, `SET NULL`).
 

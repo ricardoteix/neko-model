@@ -19,11 +19,8 @@ export function escapeNoteDSLText(text: string): string {
 }
 
 export function unescapeNoteDSLText(raw: string): string {
-  return raw
-    .replace(/\\n/g, "\n")
-    .replace(/\\"/g, '"')
-    .replace(/\\'/g, "'")
-    .replace(/\\\\/g, "\\");
+  // Single pass, so an escaped backslash followed by "n" is not read as a line break
+  return raw.replace(/\\([n"'\\])/g, (_, ch: string) => (ch === "n" ? "\n" : ch));
 }
 
 function escapeXml(str: string): string {
