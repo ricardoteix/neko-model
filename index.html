@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <script type="module" crossorigin src="./assets/index-CSHtp-XK.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-BcBSpqAb.css">
+  <script type="module" crossorigin src="./assets/index-DvbVH9A0.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Bk4cN6V3.css">
 </head>
 <body>
   <div class="app-container">
@@ -283,6 +283,10 @@
           <button class="tool-btn logical-tool hidden" id="tool-btn-table" data-tool="table" title="Adicionar Tabela">
             <span class="tool-icon">⊞</span>
             <span class="tool-label" id="tool-lbl-table">Tabela</span>
+          </button>
+          <button class="tool-btn logical-tool hidden" id="tool-btn-view" data-tool="view" title="Adicionar View (visão)">
+            <span class="tool-icon">👁</span>
+            <span class="tool-label" id="tool-lbl-view">View</span>
           </button>
           <div class="tool-divider"></div>
           <button class="tool-btn" id="tool-btn-note" data-tool="note" title="Adicionar Nota / Anotação">
@@ -573,7 +577,7 @@
           <div class="modal-icon-wrapper">🧾</div>
           <div style="flex: 1;">
             <h3 id="sql-modal-title">Exportar SQL DDL</h3>
-            <p id="sql-modal-subtitle" class="welcome-modal-subtitle">Script CREATE TABLE gerado automaticamente em ordem de dependência</p>
+            <p id="sql-modal-subtitle" class="welcome-modal-subtitle">Script de tabelas e Views gerado automaticamente em ordem de dependência</p>
           </div>
           <button id="sql-btn-close" class="btn-icon" title="Fechar (Esc)">✕</button>
         </div>
@@ -607,7 +611,7 @@
             </label>
             <label class="inspector-checkbox">
               <input type="checkbox" id="sql-chk-drop" />
-              <span id="lbl-sql-drop">Incluir DROP TABLE IF EXISTS no início</span>
+              <span id="lbl-sql-drop">Incluir DROP TABLE / VIEW IF EXISTS no início</span>
             </label>
           </div>
 

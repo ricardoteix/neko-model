@@ -151,6 +151,28 @@ note N1 "PostgreSQL target schema"
 N1 .. Customer
 ```
 
+Views (Logical): `view` / `visao`, or `materialized_view` / `visao_materializada` (also `[materialized]`). Columns have name and type only (no pk/fk).
+
+```text
+view vw_orders {
+  name: varchar(100)
+  total: decimal(10,2)
+}
+
+materialized_view vw_totals {
+  name: varchar(100)
+  total_spent: decimal(10,2)
+  as: "SELECT name, SUM(total) AS total_spent FROM vw_orders GROUP BY name"
+}
+
+Customer ..> vw_orders
+Order ..> vw_orders
+vw_orders ..> vw_totals
+```
+
+- `Source ..> View` declares what a view reads from (table or view) and sets the SQL creation order. Link every upstream view.
+- `as: "SELECT ..."` is optional and must stay on one line (`\n` for line breaks, `\"` for quotes). When omitted, a SELECT is generated from the columns and linked sources, joined by foreign keys.
+
 Relationship line operators (Logical):
 - Left/Right endpoints: `||` (1,1), `|o` / `o|` (0,1), `}|` / `|{` (1,n), `}o` / `o{` (0,n)
 - Line style: `--` (identifying / solid) or `..` (non-identifying / dashed)
