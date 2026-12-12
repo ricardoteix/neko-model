@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v1.13.0] - 2026-12-12
+
+### Features
+
+- add views and materialized views to logical mode (`15fef83`)
+
 ## [v1.12.0] - 2026-12-02
 
 ### Features
